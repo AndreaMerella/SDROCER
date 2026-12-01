@@ -20,7 +20,7 @@ Built as a vanilla HTML/JS/CSS Progressive Web App — zero build step, zero dep
 | UI | Vanilla HTML + CSS + Canvas (dark theme, gold accents, reactive visuals) |
 | Audio capture | Web Audio API — `AudioContext` + `ScriptProcessorNode` |
 | Audio format | 16-bit mono WAV (built in JS, no codec dependency) |
-| Recognition | Shazam `songs/v2/detect` via RapidAPI |
+| Recognition | Shazam `songs/v2/detect` via RapidAPI, through a Cloudflare Worker proxy |
 | Persistence | `localStorage` |
 | PWA | `manifest.json` + `sw.js` (stale-while-revalidate shell, cached cover art, network-only API) |
 
@@ -71,6 +71,9 @@ Every failure shows a short human-readable headline + hint under the orb. Tap **
 | Device offline | `OFFLINE` |
 | Network failure / >20s | `NETWORK ERROR` / `TIMED OUT` |
 | HTTP 429 | `RATE LIMITED` |
+| No proxy URL / key set | `NOT CONFIGURED` |
+| Proxy rejects this site | `ORIGIN BLOCKED` |
+| Proxy has no secret | `PROXY NOT READY` |
 | HTTP 401 / 403 | `API KEY REJECTED` |
 | Response is not JSON | `BAD RESPONSE` |
 | No `track` in response | `NO MATCH` (with a tip based on signal level) |
@@ -83,7 +86,7 @@ All status messages are also `console.log`'d with the `[SDROCER]` prefix for eas
 | API returns non-2xx | `HTTP 429: Too Many Requests …` |
 | Response is not valid JSON | `BAD JSON: <first 120 chars>` |
 | API returns no `track` key | `NO MATCH — RESP KEYS: matches \| …` |
-| API returns a message field | `API MSG: <message text>` |
+
 
 All status messages are also `console.log`'d with the `[SDROCER]` prefix for easy mobile debugging via remote DevTools or Safari Web Inspector.
 
@@ -91,16 +94,26 @@ All status messages are also `console.log`'d with the `[SDROCER]` prefix for eas
 
 ## Setup
 
-### 1. RapidAPI key
+### 1. API key → proxy (keeps the key off the client)
 
-Sign up at [rapidapi.com](https://rapidapi.com) and subscribe to the **Shazam** API (free tier is sufficient for testing).  
-Replace the key in `index.html`:
+The app contains **no API key**. All Shazam calls go through a tiny Cloudflare Worker in [`proxy/`](proxy/) that holds the key as a server-side secret and forwards only the two endpoints the app needs (`POST /detect`, `GET /search`). It only answers to sites listed in `ALLOWED_ORIGINS`.
 
-```js
-const API_KEY = 'YOUR_RAPIDAPI_KEY_HERE';
+1. Sign up at [rapidapi.com](https://rapidapi.com) and subscribe to the **Shazam** API (free tier is fine).
+2. Deploy the proxy (free Cloudflare account):
+
+```bash
+cd proxy
+npx wrangler login
+npx wrangler secret put RAPIDAPI_KEY     # paste your key when prompted
+npx wrangler deploy                      # prints https://sdrocer-proxy.<you>.workers.dev
 ```
 
-> **Note:** The key in this repo is a public demo key. Rotate it before deploying anywhere public.
+3. Edit `ALLOWED_ORIGINS` in `proxy/wrangler.toml` to list where the app is hosted (e.g. `https://<user>.github.io`), and redeploy.
+4. Point the app at the proxy — either set `DEFAULT_PROXY` in `index.html`, or paste the URL in **Settings → Recognition service** and tap **TEST CONNECTION**.
+
+**Personal-use fallback:** Settings also accepts your own RapidAPI key. It is stored only in that browser's `localStorage` and never committed.
+
+> ⚠️ A key was committed to this repo's history in earlier versions. Treat it as leaked: **rotate it in the RapidAPI dashboard** and use the new one only as the proxy secret.
 
 ### 2. Serve locally (HTTPS required for mic)
 
@@ -136,6 +149,9 @@ Icons (`icon.svg`, `icon-192.png`, `icon-512.png`) are included — replace them
 SDROCER/
 ├── index.html      # App shell, all CSS and JS inline
 ├── manifest.json   # PWA manifest
+├── proxy/
+│   ├── worker.js   # Cloudflare Worker holding the RapidAPI key
+│   └── wrangler.toml
 ├── sw.js           # Service worker (SWR shell, cover-art cache, network-only API)
 ├── icon.svg        # Vector icon / favicon
 ├── icon-192.png    # PWA icon
@@ -160,4 +176,4 @@ SDROCER/
 
 - The Shazam free tier rate-limits aggressively. If you see `HTTP 429`, wait a minute.
 - `ScriptProcessorNode` runs on the main thread — very long recordings on low-end devices may drop frames. For production, migrate to `AudioWorkletProcessor` once iOS support is stable.
-- The API key is embedded in client-side JS. For a production build, proxy requests through a serverless function to keep the key server-side.
+- The proxy restricts callers by `Origin`, which stops other websites from using it from a browser but not scripts that fake the header. For heavier abuse protection add a Cloudflare rate-limiting rule on the worker route.

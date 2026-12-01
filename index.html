@@ -396,6 +396,19 @@
         .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #666; transition: .3s var(--spring); }
         .switch[aria-checked="true"] { background: rgba(255,215,0,.2); border-color: rgba(255,215,0,.5); }
         .switch[aria-checked="true"]::after { transform: translateX(20px); background: var(--gold); box-shadow: 0 0 10px rgba(255,215,0,.6); }
+        .setting.stack { flex-direction: column; align-items: stretch; gap: 10px; }
+        .field {
+            width: 100%; background: rgba(0,0,0,.45); border: 1px solid var(--line); border-radius: 12px; color: var(--ink);
+            font-family: var(--mono); font-size: 14px; padding: 12px 14px; outline: none;
+        }
+        .field:focus { border-color: rgba(255,215,0,.45); }
+        .field::placeholder { color: var(--dim); }
+        .adv summary { cursor: pointer; font-size: .72rem; color: var(--mute); }
+        .adv summary:hover { color: var(--gold); }
+        .adv p { margin: 8px 0; font-size: .7rem; color: var(--mute); line-height: 1.4; }
+        .svc-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .svc-state { font-family: var(--mono); font-size: .6rem; letter-spacing: 1.5px; color: var(--mute); }
+        .svc-state.ok { color: var(--ok); } .svc-state.bad { color: var(--danger); }
         .sheet h3 { margin-top: 10px; font-family: var(--mono); font-size: .7rem; letter-spacing: 4px; color: var(--gold); }
         .about { margin-top: 18px; font-family: var(--mono); font-size: .58rem; color: var(--dim); letter-spacing: 1px; line-height: 1.8; }
 
@@ -579,6 +592,16 @@
                 <div><h4>Haptics</h4><p>Vibrate on start, match and errors (supported devices).</p></div>
                 <button class="switch" role="switch" data-key="haptics" aria-label="Haptics"></button>
             </div>
+            <div class="setting stack">
+                <div><h4>Recognition service</h4><p>URL of your deployed SDROCER proxy (it holds the API key server-side). See <b>proxy/</b> in the repo.</p></div>
+                <input class="field" id="proxyInput" type="url" inputmode="url" placeholder="https://sdrocer-proxy.you.workers.dev" spellcheck="false" autocomplete="off">
+                <details class="adv">
+                    <summary>No proxy? Use your own RapidAPI key</summary>
+                    <p>Stored only in this browser and sent straight to RapidAPI. Fine for personal use — never paste a key into the code.</p>
+                    <input class="field" id="keyInput" type="password" placeholder="Your RapidAPI key" spellcheck="false" autocomplete="off">
+                </details>
+                <div class="svc-row"><span class="svc-state" id="svcState"></span><button class="pill" id="svcTest">TEST CONNECTION</button></div>
+            </div>
             <div class="setting" id="installRow" hidden>
                 <div><h4>Install app</h4><p>Add SDROCER to your home screen for one-tap scanning.</p></div>
                 <button class="btn primary" id="installBtn">INSTALL</button>
@@ -592,10 +615,11 @@
     <script>
     'use strict';
     // ─── CONFIG ──────────────────────────────────────────────────────────
-    const API_KEY   = '3a6bd57d80mshf946fc2ae39c0d1p13ecb2jsn1a8465611b4b';
+    // No API key lives in this file. Requests go through the SDROCER proxy (see /proxy),
+    // which holds the RapidAPI key server-side. Set DEFAULT_PROXY to your deployed worker URL,
+    // or paste it in Settings → Recognition service (saved on this device).
+    const DEFAULT_PROXY = '';
     const API_HOST  = 'shazam.p.rapidapi.com';
-    const DETECT_URL = `https://${API_HOST}/songs/v2/detect`;
-    const SEARCH_URL = `https://${API_HOST}/v2/search`;
     const SAMPLE_RATE = 44100;          // Shazam requires exactly 44100 Hz
     const API_TIMEOUT = 20000;
     const QUIET_RMS   = 0.008;          // below this the mic is basically hearing a room
@@ -644,7 +668,7 @@
     }
 
     // ─── SETTINGS ────────────────────────────────────────────────────────
-    const settings = Object.assign({ duration: 5, haptics: true, autoOpen: true, autoRetry: false }, store.get('sdrocer_settings', {}));
+    const settings = Object.assign({ duration: 5, haptics: true, autoOpen: true, autoRetry: false, proxy: '', apiKey: '' }, store.get('sdrocer_settings', {}));
     const saveSettings = () => store.set('sdrocer_settings', settings);
     const haptic = p => { if (settings.haptics && navigator.vibrate) try { navigator.vibrate(p); } catch {} };
 
@@ -765,6 +789,11 @@
             setState('error');
             return status('OFFLINE', 'Connect to the internet to identify tracks.');
         }
+        if (!apiConfigured()) {
+            setState('error'); haptic([60, 40, 60]);
+            status(...NOT_CONFIGURED);
+            return toast('Recognition service not set up', { type: 'err', action: 'SETTINGS', onAction: openSettings, ms: 6000 });
+        }
         setState('listening'); haptic(15);
         $('#orbCount').textContent = settings.duration;
         status('REQUESTING MIC', 'Allow microphone access to scan');
@@ -848,18 +877,44 @@
         return btoa(bin);
     }
 
-    async function apiFetch(url, opts = {}) {
+    // Resolve where requests go: proxy (preferred) → personal key stored on this device → not configured.
+    const proxyBase = () => (settings.proxy || DEFAULT_PROXY).trim().replace(/\/+$/, '');
+    const apiConfigured = () => !!(proxyBase() || settings.apiKey);
+    class NotConfigured extends Error { constructor() { super('No proxy URL or API key set'); this.name = 'NotConfigured'; } }
+
+    // kind: 'detect' (body = base64 WAV) | 'search' (term)
+    async function apiFetch(kind, payload) {
+        const base = proxyBase();
+        let url, opts;
+        if (base) {
+            url = kind === 'detect' ? `${base}/detect` : `${base}/search?term=${encodeURIComponent(payload)}`;
+            opts = kind === 'detect' ? { method: 'POST', headers: { 'content-type': 'text/plain' }, body: payload } : { method: 'GET' };
+        } else if (settings.apiKey) {
+            const auth = { 'X-RapidAPI-Key': settings.apiKey, 'X-RapidAPI-Host': API_HOST };
+            url = kind === 'detect' ? `https://${API_HOST}/songs/v2/detect`
+                                    : `https://${API_HOST}/v2/search?term=${encodeURIComponent(payload)}&locale=en-US&offset=0&limit=10`;
+            opts = kind === 'detect' ? { method: 'POST', headers: { ...auth, 'content-type': 'text/plain' }, body: payload } : { method: 'GET', headers: auth };
+        } else throw new NotConfigured();
+
         const ctrl = new AbortController();
         const to = setTimeout(() => ctrl.abort(), API_TIMEOUT);
         try {
-            const res = await fetch(url, { ...opts, signal: ctrl.signal, headers: { 'X-RapidAPI-Key': API_KEY, 'X-RapidAPI-Host': API_HOST, ...(opts.headers || {}) } });
+            const res = await fetch(url, { ...opts, signal: ctrl.signal });
             const text = await res.text();
             return { res, text };
         } finally { clearTimeout(to); }
     }
+    const NOT_CONFIGURED = ['NOT CONFIGURED', 'Add your SDROCER proxy URL in Settings to start identifying tracks.'];
+    function fetchError(e) {
+        if (e.name === 'NotConfigured') return NOT_CONFIGURED;
+        if (e.name === 'AbortError') return ['TIMED OUT', 'Check your connection and try again.'];
+        return ['NETWORK ERROR', proxyBase() ? 'Could not reach the proxy — check the URL in Settings and your connection.' : 'Check your connection and try again.'];
+    }
     function httpError(status, text) {
         const detail = `HTTP ${status}: ${text.slice(0, 300)}`;
         if (status === 429) return ['RATE LIMITED', 'Shazam free tier limit hit — wait a minute and try again.', detail];
+        if (status === 403 && /Origin not allowed/.test(text)) return ['ORIGIN BLOCKED', 'Add this site to ALLOWED_ORIGINS in the proxy config.', detail];
+        if (status === 500 && /RAPIDAPI_KEY/.test(text)) return ['PROXY NOT READY', 'The proxy has no RAPIDAPI_KEY secret set.', detail];
         if (status === 401 || status === 403) return ['API KEY REJECTED', 'The RapidAPI key is invalid or not subscribed to Shazam.', detail];
         if (status >= 500) return ['SHAZAM DOWN', 'The recognition service is having trouble. Try again shortly.', detail];
         return [`HTTP ${status}`, 'Unexpected response from the recognition service.', detail];
@@ -869,10 +924,11 @@
         status('PINGING SHAZAM', 'Matching against millions of tracks…');
         let res, text;
         try {
-            ({ res, text } = await apiFetch(DETECT_URL, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: b64 }));
+            ({ res, text } = await apiFetch('detect', b64));
         } catch (e) {
             setState('error'); haptic([60, 40, 60]);
-            return status(e.name === 'AbortError' ? 'TIMED OUT' : 'NETWORK ERROR', 'Check your connection and try again.', { detail: `${e.name}: ${e.message}` });
+            const [m, sub] = fetchError(e);
+            return status(m, sub, { detail: `${e.name}: ${e.message}` });
         }
         if (!res.ok) {
             setState('error'); haptic([60, 40, 60]);
@@ -1128,8 +1184,7 @@
         let tracks = searchCache.get(term.toLowerCase());
         if (!tracks) {
             try {
-                const url = `${SEARCH_URL}?term=${encodeURIComponent(term)}&locale=en-US&offset=0&limit=10`;
-                const { res, text } = await apiFetch(url, { method: 'GET' });
+                const { res, text } = await apiFetch('search', term);
                 if (seq !== searchSeq) return;
                 if (!res.ok) { const [m, s, d] = httpError(res.status, text); log(d); $('#searchGo').disabled = false; return searchEmpty(m, s); }
                 const data = JSON.parse(text);
@@ -1139,7 +1194,8 @@
                 if (seq !== searchSeq) return;
                 $('#searchGo').disabled = false;
                 log(e);
-                return searchEmpty(e.name === 'AbortError' ? 'TIMED OUT' : 'NETWORK ERROR', 'Check your connection and try again.');
+                const [m, sub] = fetchError(e);
+                return searchEmpty(m, sub);
             }
         }
         $('#searchGo').disabled = false;
@@ -1437,8 +1493,34 @@
     function paintSettings() {
         document.querySelectorAll('#durSeg button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === settings.duration));
         document.querySelectorAll('.switch[data-key]').forEach(s => s.setAttribute('aria-checked', !!settings[s.dataset.key]));
+        $('#proxyInput').value = settings.proxy;
+        $('#keyInput').value = settings.apiKey;
+        if (settings.apiKey) $('.adv').open = true;
+        paintSvc();
     }
-    $('#settingsBtn').addEventListener('click', () => { paintSettings(); showSheet($('#settingsSheet')); });
+    function paintSvc(msg, cls = '') {
+        const st = $('#svcState');
+        st.className = 'svc-state ' + cls;
+        st.textContent = msg || (proxyBase() ? 'VIA PROXY' : settings.apiKey ? 'VIA PERSONAL KEY' : 'NOT CONFIGURED');
+        if (!msg && !apiConfigured()) st.className = 'svc-state bad';
+    }
+    $('#proxyInput').addEventListener('change', e => {
+        const v = e.target.value.trim();
+        if (v && !/^https:\/\/[^\s]+$/i.test(v) && !/^http:\/\/localhost(:\d+)?/.test(v)) { paintSvc('PROXY MUST BE HTTPS', 'bad'); return; }
+        settings.proxy = v; saveSettings(); searchCache.clear(); paintSvc();
+    });
+    $('#keyInput').addEventListener('change', e => { settings.apiKey = e.target.value.trim(); saveSettings(); searchCache.clear(); paintSvc(); });
+    $('#svcTest').addEventListener('click', async () => {
+        $('#proxyInput').dispatchEvent(new Event('change')); $('#keyInput').dispatchEvent(new Event('change'));
+        paintSvc('TESTING…');
+        try {
+            const { res, text } = await apiFetch('search', 'daft punk');
+            if (res.ok) { paintSvc('CONNECTED ✓', 'ok'); haptic(15); }
+            else paintSvc(httpError(res.status, text)[0], 'bad');
+        } catch (e) { paintSvc(fetchError(e)[0], 'bad'); }
+    });
+    function openSettings() { paintSettings(); showSheet($('#settingsSheet')); }
+    $('#settingsBtn').addEventListener('click', openSettings);
     document.querySelectorAll('#durSeg button').forEach(b => b.addEventListener('click', () => {
         settings.duration = +b.dataset.v; saveSettings(); paintSettings(); haptic(6);
     }));
@@ -1502,6 +1584,7 @@
     window.addEventListener('resize', resize);
     new ResizeObserver(() => resize()).observe($('#orbWrap'));
     resize(); paintNet(); updateOrb(); renderCrate(); renderRecent();
+    if (!apiConfigured()) status('SETUP NEEDED', 'Open Settings and add your SDROCER proxy URL to start scanning.');
     requestAnimationFrame(loop);
     setInterval(() => { if ($('#crate').classList.contains('open')) renderCrate(); }, 60000); // keep "time ago" fresh
 

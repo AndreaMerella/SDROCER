@@ -1,0 +1,10 @@
+name = "sdrocer-proxy"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Comma-separated list of sites allowed to use this proxy. Add your GitHub Pages / custom domain here.
+ALLOWED_ORIGINS = "https://andreamerella.github.io,http://localhost:8080"
+
+# The RapidAPI key is a secret, never put it in this file:
+#   npx wrangler secret put RAPIDAPI_KEY
