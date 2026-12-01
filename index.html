@@ -92,12 +92,46 @@
         body[data-state="listening"] .logo-mark .sheen { animation-duration: .8s; }
                 body[data-state="analyzing"] .logo-mark .sheen { animation-duration: .5s; }
         body[data-state="matched"] .logo-mark { animation: none; transform: scale(1.12); filter: drop-shadow(0 0 16px rgba(78,230,163,.8)); transition: transform .4s var(--spring); }
-        .logo .word b {
-            background: linear-gradient(100deg, var(--gold) 0%, var(--gold) 40%, #fff8d0 50%, var(--gold) 60%, var(--gold) 100%);
+        .logo .word b, .logo .word i {
+            background: linear-gradient(100deg, var(--c) 0%, var(--c) 40%, #fffbe6 50%, var(--c) 60%, var(--c) 100%);
             background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
-            animation: shimmer 4.5s ease-in-out infinite;
+            animation: shimmer 5s ease-in-out infinite;
         }
-        @keyframes shimmer { 0%, 60% { background-position: 100% 0; } 100% { background-position: -50% 0; } }
+        .logo .word b { --c: var(--gold); }
+        .logo .word i { --c: var(--ink); animation-delay: .25s; }
+        .logo .word { animation: wordBeat .968s ease-out infinite; }            /* every 2 beats */
+        @keyframes shimmer { 0%, 55% { background-position: 100% 0; } 100% { background-position: -50% 0; } }
+        @keyframes wordBeat { 0% { filter: drop-shadow(0 0 10px rgba(255,215,0,.55)); } 40%, 100% { filter: drop-shadow(0 0 2px rgba(255,215,0,.15)); } }
+        .logo-flip { display: inline-flex; animation: flipJump 9s cubic-bezier(.3,1.4,.5,1) infinite; animation-delay: 2s; }
+        @keyframes flipJump {
+            0%, 88% { transform: none; }
+            92% { transform: translateY(-7px) rotate(200deg); }
+            96% { transform: translateY(0) rotate(360deg); }
+            100% { transform: rotate(360deg); }
+        }
+        body[data-state="listening"] .logo-flip { animation: none; }
+
+        /* big button: breathing + sonar ripples while idle */
+        .ripple { position: absolute; left: 50%; top: 50%; width: var(--orb); aspect-ratio: 1; border-radius: 50%;
+            border: 2px solid rgba(255,215,0,.45); transform: translate(-50%,-50%) scale(1); opacity: 0; pointer-events: none;
+            animation: ripple 2.8s ease-out infinite; }
+        .ripple.r2 { animation-delay: 1.4s; }
+        @keyframes ripple { 0% { transform: translate(-50%,-50%) scale(1); opacity: .55; } 100% { transform: translate(-50%,-50%) scale(1.55); opacity: 0; } }
+        body:not([data-state="idle"]) .ripple { display: none; }
+        body[data-state="idle"] .orb { animation: orbBreathe 3.2s ease-in-out infinite; }
+        body[data-state="idle"] .orb:hover, body[data-state="idle"] .orb:active { animation-play-state: paused; }
+        @keyframes orbBreathe { 50% { transform: scale(1.025); box-shadow: inset 0 2px 0 rgba(255,255,255,.05), inset 0 -20px 40px rgba(0,0,0,.6), 0 25px 60px rgba(0,0,0,.7), 0 0 50px rgba(255,215,0,.12); } }
+        body[data-state="idle"] .orb-icon { animation: micBob 1.6s ease-in-out infinite; }
+        @keyframes micBob { 50% { transform: translateY(-3px); } }
+
+        /* here and there */
+        .tabs::before { animation: tabGlow 1.936s ease-in-out infinite; }
+        @keyframes tabGlow { 50% { box-shadow: 0 0 28px rgba(255,215,0,.25); } }
+        .search-go { overflow: hidden; }
+        .search-go::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.55) 50%, transparent 70%); transform: translateX(-120%); animation: btnShine 4s ease-in-out infinite; }
+        @keyframes btnShine { 0%, 70% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+        .crate-empty svg { animation: float 3s ease-in-out infinite; }
+        @keyframes float { 50% { transform: translateY(-4px); } }
         @media (max-width: 380px) { .net span { display: none; } .net { padding: 9px; } }
         @media (max-width: 360px) { .logo { letter-spacing: 3px; font-size: 1.05rem; } }
         body[data-state="listening"] .logo { animation: flicker 2.4s infinite; }
@@ -477,7 +511,7 @@
     <div class="app">
         <header>
             <div class="logo" aria-label="WAXTRACE">
-                <svg class="logo-mark" viewBox="48 48 416 416" aria-hidden="true"><defs>
+                <span class="logo-flip"><svg class="logo-mark" viewBox="48 48 416 416" aria-hidden="true"><defs>
       <clipPath id="discH"><circle cx="256" cy="256" r="193"/></clipPath>
       <radialGradient id="shineH" cx="256" cy="256" r="193" gradientUnits="userSpaceOnUse"><stop offset=".3" stop-color="#fff" stop-opacity="0"/><stop offset=".65" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity=".06"/></radialGradient>
       <filter id="softH" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="7"/></filter>
@@ -491,7 +525,7 @@
     <g transform="translate(257 257) scale(.86) translate(-257 -257)">
       <path d="M118 184L156 330L195 234L234 330L272 184M298 184H396M347 184V330" fill="none" stroke="#050505" stroke-width="50" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="3"/>
       <path d="M118 184L156 330L195 234L234 330L272 184M298 184H396M347 184V330" fill="none" stroke="#FFD700" stroke-width="36" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="3"/>
-    </g></svg>
+    </g></svg></span>
                 <span class="word"><b>WAX</b><i>TRACE</i></span>
             </div>
             <div class="hdr-right">
@@ -515,6 +549,7 @@
             <!-- SCAN VIEW -->
             <section class="view" id="scanView" role="tabpanel" data-active="true">
                 <div class="orb-wrap" id="orbWrap">
+                    <span class="ripple"></span><span class="ripple r2"></span>
                     <canvas id="orbViz" aria-hidden="true"></canvas>
                     <button class="orb" id="orb" aria-label="Listen and identify track">
                         <svg class="orb-icon" id="orbIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
