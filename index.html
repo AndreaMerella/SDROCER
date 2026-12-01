@@ -78,12 +78,26 @@
         .logo .word { display: flex; }
         .logo .word b { font-weight: 900; }
         .logo .word i { font-style: normal; font-weight: 300; color: var(--ink); text-shadow: none; }
-        .logo-mark { width: 38px; height: 38px; flex-shrink: 0; filter: drop-shadow(0 0 8px rgba(255,215,0,.3)); }
-        .logo-mark .groove { transition: stroke-opacity .3s; }
-        body[data-state="listening"] .logo-mark { animation: markPulse .7s ease-in-out infinite alternate; }
-        body[data-state="listening"] .logo-mark .groove { stroke-opacity: .6; }
-        body[data-state="matched"] .logo-mark { filter: drop-shadow(0 0 14px rgba(78,230,163,.7)); }
-        @keyframes markPulse { to { filter: drop-shadow(0 0 16px rgba(255,215,0,.8)); } }
+        .logo-mark { width: 38px; height: 38px; flex-shrink: 0; overflow: visible;
+            animation: beat .484s cubic-bezier(.2,.8,.3,1) infinite;          /* 124 BPM */
+            will-change: transform, filter; }
+        .logo-mark .sheen { transform-origin: 256px 256px; animation: spin 3s linear infinite; }
+        @keyframes beat {
+            0%   { transform: scale(1.07); filter: drop-shadow(0 0 14px rgba(255,215,0,.75)); }
+            35%  { transform: scale(1);    filter: drop-shadow(0 0 6px rgba(255,215,0,.3)); }
+            100% { transform: scale(1);    filter: drop-shadow(0 0 6px rgba(255,215,0,.3)); }
+        }
+        /* while listening the loop drives the pulse from live mic energy */
+        body[data-state="listening"] .logo-mark { animation: none; }
+        body[data-state="listening"] .logo-mark .sheen { animation-duration: .8s; }
+                body[data-state="analyzing"] .logo-mark .sheen { animation-duration: .5s; }
+        body[data-state="matched"] .logo-mark { animation: none; transform: scale(1.12); filter: drop-shadow(0 0 16px rgba(78,230,163,.8)); transition: transform .4s var(--spring); }
+        .logo .word b {
+            background: linear-gradient(100deg, var(--gold) 0%, var(--gold) 40%, #fff8d0 50%, var(--gold) 60%, var(--gold) 100%);
+            background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+            animation: shimmer 4.5s ease-in-out infinite;
+        }
+        @keyframes shimmer { 0%, 60% { background-position: 100% 0; } 100% { background-position: -50% 0; } }
         @media (max-width: 380px) { .net span { display: none; } .net { padding: 9px; } }
         @media (max-width: 360px) { .logo { letter-spacing: 3px; font-size: 1.05rem; } }
         body[data-state="listening"] .logo { animation: flicker 2.4s infinite; }
@@ -463,10 +477,21 @@
     <div class="app">
         <header>
             <div class="logo" aria-label="WAXTRACE">
-                <svg class="logo-mark" viewBox="48 48 416 416" aria-hidden="true"><circle cx="256" cy="256" r="200" fill="#0c0b07" stroke="#FFD700" stroke-width="16"/>
-    <circle class="groove" cx="256" cy="256" r="176" fill="none" stroke="#FFD700" stroke-opacity=".22" stroke-width="5"/>
-    <circle class="groove" cx="256" cy="256" r="158" fill="none" stroke="#FFD700" stroke-opacity=".14" stroke-width="5"/>
-    <path d="M118 184L156 330L195 234L234 330L272 184M298 184H396M347 184V330" fill="none" stroke="#FFD700" stroke-width="34" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="3"/></svg>
+                <svg class="logo-mark" viewBox="48 48 416 416" aria-hidden="true"><defs>
+      <clipPath id="discH"><circle cx="256" cy="256" r="193"/></clipPath>
+      <radialGradient id="shineH" cx="256" cy="256" r="193" gradientUnits="userSpaceOnUse"><stop offset=".3" stop-color="#fff" stop-opacity="0"/><stop offset=".65" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity=".06"/></radialGradient>
+      <filter id="softH" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="7"/></filter>
+    </defs>
+    <circle cx="256" cy="256" r="200" fill="#050505" stroke="#FFD700" stroke-width="12"/>
+    <g clip-path="url(#discH)">
+      <circle cx="256" cy="256" r="191" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="188" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="185" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="182" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="179" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="176" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="173" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="170" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="167" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="164" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="161" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="158" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="155" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="152" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="149" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="146" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="143" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="140" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="137" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="134" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="131" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="128" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="125" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="122" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="119" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="116" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="113" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="110" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="107" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="104" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="101" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="98" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="95" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="92" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="89" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="86" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="83" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="80" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="77" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="74" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="71" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="68" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="65" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="162" fill="none" stroke="#000" stroke-opacity=".85" stroke-width="3.5"/><circle cx="256" cy="256" r="131" fill="none" stroke="#000" stroke-opacity=".85" stroke-width="3.5"/><circle cx="256" cy="256" r="101" fill="none" stroke="#000" stroke-opacity=".85" stroke-width="3.5"/>
+      <g class="sheen" filter="url(#softH)"><path d="M256 256L113.3 127.5A192 192 0 0 1 184.1 78.0Z" fill="url(#shineH)"/><path d="M256 256L398.7 384.5A192 192 0 0 1 327.9 434.0Z" fill="url(#shineH)"/></g>
+      <circle cx="256" cy="256" r="62" fill="#050505"/>
+    </g>
+    <g transform="translate(257 257) scale(.86) translate(-257 -257)">
+      <path d="M118 184L156 330L195 234L234 330L272 184M298 184H396M347 184V330" fill="none" stroke="#050505" stroke-width="50" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="3"/>
+      <path d="M118 184L156 330L195 234L234 330L272 184M298 184H396M347 184V330" fill="none" stroke="#FFD700" stroke-width="36" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="3"/>
+    </g></svg>
                 <span class="word"><b>WAX</b><i>TRACE</i></span>
             </div>
             <div class="hdr-right">
@@ -1033,6 +1058,7 @@
     const bg = $('#bg'), bctx = bg.getContext('2d');
     const ov = $('#orbViz'), octx = ov.getContext('2d');
     const orbEl = $('#orb');
+    const logoMark = $('.logo-mark');
     let W = 0, H = 0, DPR = 1, energy = 0, particles = [], orbCenter = { x: 0, y: 0 }, lastT = 0, lastCount = -1;
 
     function resize() {
@@ -1176,6 +1202,10 @@
         } else if (state === 'analyzing') target = .25 + .1 * Math.sin(t / 200);
         else lastCount = -1;
         energy += (target - energy) * (target > energy ? .3 : .06);
+        if (state === 'listening') {
+            logoMark.style.transform = `scale(${(1 + energy * .12).toFixed(3)})`;
+            logoMark.style.filter = `drop-shadow(0 0 ${(6 + energy * 22).toFixed(1)}px rgba(255,215,0,${(.3 + energy * .6).toFixed(2)}))`;
+        } else if (logoMark.style.transform) { logoMark.style.transform = ''; logoMark.style.filter = ''; }
         drawBg(dt, t);
         if (mode === 'scan') drawOrb(t);
     }
