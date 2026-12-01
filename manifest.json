@@ -1,7 +1,7 @@
 {
-  "name": "SDROCER",
-  "short_name": "SDROCER",
-  "description": "Hold it up to a speaker. Tap LISTEN. The track hits the crate.",
+  "name": "WAXTRACE",
+  "short_name": "WAXTRACE",
+  "description": "Catch any track playing around you and file it into your crate.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

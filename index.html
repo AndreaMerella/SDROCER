@@ -7,8 +7,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="description" content="SDROCER — hold it up to a speaker, tap LISTEN, the track hits the crate.">
-    <title>SDROCER</title>
+    <meta name="description" content="WAXTRACE — hold it up to a speaker, tap LISTEN, the track hits your crate.">
+    <title>WAXTRACE</title>
 
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -71,13 +71,19 @@
         /* ── HEADER ─────────────────────────────────────────────────── */
         header { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px 6px; }
         .logo {
-            font-weight: 900; letter-spacing: 7px; font-size: 1.35rem; color: var(--gold);
-            text-shadow: 0 0 18px rgba(255,215,0,.35); position: relative; cursor: default;
+            display: flex; align-items: center; gap: 10px; cursor: default;
+            font-weight: 900; letter-spacing: 5px; font-size: 1.25rem; color: var(--gold);
+            text-shadow: 0 0 18px rgba(255,215,0,.35);
         }
-        .logo::after {
-            content: "SDROCER"; position: absolute; left: 0; top: 0; color: transparent;
-            -webkit-text-stroke: 1px rgba(255,215,0,.5); transform: translate(2px, 2px); opacity: .5;
-        }
+        .logo .word { display: flex; }
+        .logo .word b { font-weight: 900; }
+        .logo .word i { font-style: normal; font-weight: 300; color: var(--ink); text-shadow: none; }
+        .logo-mark { width: 30px; height: 30px; flex-shrink: 0; filter: drop-shadow(0 0 8px rgba(255,215,0,.35)); }
+        .logo-mark .disc { transform-box: fill-box; transform-origin: center; animation: spin 6s linear infinite; }
+        body[data-state="listening"] .logo-mark .disc { animation-duration: .9s; }
+        body[data-state="analyzing"] .logo-mark .disc { animation-duration: 2s; }
+        @media (max-width: 380px) { .net span { display: none; } .net { padding: 9px; } }
+        @media (max-width: 360px) { .logo { letter-spacing: 3px; font-size: 1.05rem; } }
         body[data-state="listening"] .logo { animation: flicker 2.4s infinite; }
         @keyframes flicker { 0%,100%{opacity:1} 47%{opacity:1} 48%{opacity:.55} 49%{opacity:1} 80%{opacity:.85} }
         .hdr-right { display: flex; align-items: center; gap: 6px; }
@@ -454,7 +460,19 @@
 
     <div class="app">
         <header>
-            <div class="logo" aria-label="SDROCER">SDROCER</div>
+            <div class="logo" aria-label="WAXTRACE">
+                <svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true">
+                    <g class="disc">
+                        <circle cx="16" cy="16" r="14.5" fill="#0c0b08" stroke="#FFD700" stroke-width="1.5"/>
+                        <circle cx="16" cy="16" r="10.5" fill="none" stroke="#FFD700" stroke-opacity=".35" stroke-width=".8"/>
+                        <circle cx="16" cy="16" r="7.5" fill="none" stroke="#FFD700" stroke-opacity=".25" stroke-width=".8"/>
+                    </g>
+                    <path d="M0.8 16H4.5l1.6-4.6 2.3 9.4 2-6.6 1.2 1.8H31.2" fill="none" stroke="#FFD700" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="16" cy="16" r="3.6" fill="#FFD700" stroke="#0c0b08" stroke-width="1.2"/>
+                    <circle cx="16" cy="16" r=".9" fill="#0c0b08"/>
+                </svg>
+                <span class="word"><b>WAX</b><i>TRACE</i></span>
+            </div>
             <div class="hdr-right">
                 <div class="net" id="net" title="Network status"><i></i><span>ONLINE</span></div>
                 <button class="icon-btn" id="settingsBtn" aria-label="Settings">
@@ -601,17 +619,17 @@
                 <div><h4>Recognition service</h4><p>Paste your RapidAPI key (Shazam API). It's saved only in this browser and never in the code.</p></div>
                 <input class="field" id="keyInput" type="password" placeholder="RapidAPI key" spellcheck="false" autocomplete="off">
                 <details class="adv">
-                    <summary>Using the SDROCER proxy instead?</summary>
+                    <summary>Using the WAXTRACE proxy instead?</summary>
                     <p>If you deployed the Cloudflare Worker from <b>proxy/</b>, paste its URL here. It takes priority over the key.</p>
                     <input class="field" id="proxyInput" type="url" inputmode="url" placeholder="https://sdrocer-proxy.you.workers.dev" spellcheck="false" autocomplete="off">
                 </details>
                 <div class="svc-row"><span class="svc-state" id="svcState"></span><button class="pill" id="svcTest">TEST CONNECTION</button></div>
             </div>
             <div class="setting" id="installRow" hidden>
-                <div><h4>Install app</h4><p>Add SDROCER to your home screen for one-tap scanning.</p></div>
+                <div><h4>Install app</h4><p>Add WAXTRACE to your home screen for one-tap scanning.</p></div>
                 <button class="btn primary" id="installBtn">INSTALL</button>
             </div>
-            <div class="about">SDROCER · AUDIO → SHAZAM → CRATE<br>RECOGNITION VIA SHAZAM / RAPIDAPI · CRATE STORED ON THIS DEVICE</div>
+            <div class="about">WAXTRACE · AUDIO → SHAZAM + DISCOGS → CRATE<br>RECOGNITION VIA SHAZAM / RAPIDAPI · CRATE STORED ON THIS DEVICE</div>
         </div>
     </aside>
 
@@ -620,7 +638,7 @@
     <script>
     'use strict';
     // ─── CONFIG ──────────────────────────────────────────────────────────
-    // No API key lives in this file. Requests go through the SDROCER proxy (see /proxy),
+    // No API key lives in this file. Requests go through the WAXTRACE proxy (see /proxy),
     // which holds the RapidAPI key server-side. Set DEFAULT_PROXY to your deployed worker URL,
     // or paste it in Settings → Recognition service (saved on this device).
     const DEFAULT_PROXY = 'https://sdrocer-proxy.andrea-merella-audio.workers.dev';
@@ -637,9 +655,16 @@
         get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
         set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { toast('Storage full — could not save crate', { type: 'err' }); } }
     };
+    // App was called SDROCER before: carry saved crate / settings / searches over once.
+    for (const k of ['crate', 'settings', 'recent']) {
+        try {
+            const old = localStorage.getItem('sdrocer_' + k);
+            if (old != null && localStorage.getItem('waxtrace_' + k) == null) localStorage.setItem('waxtrace_' + k, old);
+        } catch {}
+    }
     const safeUrl = u => (typeof u === 'string' && /^https:\/\//i.test(u)) ? u : '';
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const log = (...a) => console.log('[SDROCER]', ...a);
+    const log = (...a) => console.log('[WAXTRACE]', ...a);
 
     function timeAgo(ts) {
         const s = Math.max(1, Math.round((Date.now() - ts) / 1000));
@@ -673,8 +698,8 @@
     }
 
     // ─── SETTINGS ────────────────────────────────────────────────────────
-    const settings = Object.assign({ duration: 5, haptics: true, autoOpen: true, autoRetry: false, proxy: '', apiKey: '' }, store.get('sdrocer_settings', {}));
-    const saveSettings = () => store.set('sdrocer_settings', settings);
+    const settings = Object.assign({ duration: 5, haptics: true, autoOpen: true, autoRetry: false, proxy: '', apiKey: '' }, store.get('waxtrace_settings', {}));
+    const saveSettings = () => store.set('waxtrace_settings', settings);
     const haptic = p => { if (settings.haptics && navigator.vibrate) try { navigator.vibrate(p); } catch {} };
 
     // ─── CRATE MODEL ─────────────────────────────────────────────────────
@@ -734,8 +759,8 @@
         }));
         return legacy ? out.reverse() : out;
     }
-    let crate = migrate(store.get('sdrocer_crate', []));
-    const saveCrate = () => store.set('sdrocer_crate', crate);
+    let crate = migrate(store.get('waxtrace_crate', []));
+    const saveCrate = () => store.set('waxtrace_crate', crate);
     const sameTrack = (a, b) => (a.key && b.key && a.key === b.key) || (a.title.toLowerCase() === b.title.toLowerCase() && a.artist.toLowerCase() === b.artist.toLowerCase());
     const findInCrate = t => crate.find(c => sameTrack(c, t));
 
@@ -1190,7 +1215,7 @@
 
     // ─── SEARCH ──────────────────────────────────────────────────────────
     const searchCache = new Map();
-    let recent = store.get('sdrocer_recent', []);
+    let recent = store.get('waxtrace_recent', []);
     let searchSeq = 0;
 
     function renderRecent() {
@@ -1215,7 +1240,7 @@
         if (!term) return;
         $('#searchInput').blur();
         recent = [term, ...recent.filter(r => r.toLowerCase() !== term.toLowerCase())].slice(0, 8);
-        store.set('sdrocer_recent', recent); renderRecent();
+        store.set('waxtrace_recent', recent); renderRecent();
 
         const seq = ++searchSeq;
         const box = $('#results'); box.replaceChildren();
@@ -1388,7 +1413,7 @@
         const rows = list.map(t => cols.map(c => esc(c === 'ts' ? new Date(t.ts).toISOString() : t[c])).join(','));
         const csv = [cols.join(','), ...rows].join('\n');
         const a = el('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-        a.download = `sdrocer-crate-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.download = `waxtrace-crate-${new Date().toISOString().slice(0, 10)}.csv`;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 2000);
         toast(`Exported ${list.length} tracks`, { type: 'ok' });
@@ -1521,7 +1546,7 @@
     $('#shCopy').addEventListener('click', () => copyText(`${sheetTrack.artist} — ${sheetTrack.title}`));
     $('#shShare').addEventListener('click', () => {
         const t = sheetTrack;
-        navigator.share({ title: `${t.title} — ${t.artist}`, text: `${t.artist} — ${t.title} (found with SDROCER)`, url: t.url || undefined }).catch(() => {});
+        navigator.share({ title: `${t.title} — ${t.artist}`, text: `${t.artist} — ${t.title} (found with WAXTRACE)`, url: t.url || undefined }).catch(() => {});
     });
     function autoGrow(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight + 2) + 'px'; }
     let noteTimer;
