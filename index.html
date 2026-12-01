@@ -686,19 +686,38 @@
             ts: Date.now(), source, note: ''
         };
     }
+    // Apple Music catalog song (what Shazam /v2/search returns) → crate track
+    function normalizeAppleSong(song) {
+        const a = song.attributes || {};
+        const art = a.artwork?.url ? a.artwork.url.replace('{w}', '600').replace('{h}', '600') : '';
+        return {
+            id: uid(), key: 'am:' + (song.id || ''), title: a.name || 'Unknown', artist: a.artistName || '',
+            cover: safeUrl(art), url: '', apple: safeUrl(a.url), preview: safeUrl(a.previews?.[0]?.url),
+            genre: (a.genreNames || []).find(g => g !== 'Music') || '', album: a.albumName || '', label: '',
+            released: (a.releaseDate || '').slice(0, 4), ts: Date.now(), source: 'search', note: ''
+        };
+    }
+    // Accept both search formats: v2 (Apple Music catalog) and legacy v1 (tracks.hits)
+    function parseSearch(data) {
+        const songs = data?.results?.songs?.data;
+        if (Array.isArray(songs) && songs.length) return songs.filter(x => x && x.attributes).map(normalizeAppleSong);
+        const hits = data?.tracks?.hits;
+        if (Array.isArray(hits)) return hits.map(h => h.track).filter(Boolean).map(t => normalizeTrack(t, 'search'));
+        return [];
+    }
     function migrate(arr) {
         if (!Array.isArray(arr)) return [];
         const legacy = arr.length && arr.every(r => !r.ts);       // v1 stored oldest-first with no timestamps
         const out = arr.filter(r => r && r.title).map((r, i) => ({
             id: r.id || uid(), key: r.key || '', title: r.title, artist: r.artist || '', cover: safeUrl(r.cover),
-            url: safeUrl(r.url), preview: safeUrl(r.preview), genre: r.genre || '', album: r.album || '', label: r.label || '',
+            url: safeUrl(r.url), apple: safeUrl(r.apple), preview: safeUrl(r.preview), genre: r.genre || '', album: r.album || '', label: r.label || '',
             released: r.released || '', ts: r.ts || (Date.now() - (arr.length - i) * 1000), source: r.source || 'scan', note: r.note || ''
         }));
         return legacy ? out.reverse() : out;
     }
     let crate = migrate(store.get('sdrocer_crate', []));
     const saveCrate = () => store.set('sdrocer_crate', crate);
-    const sameTrack = (a, b) => (a.key && b.key) ? a.key === b.key : (a.title.toLowerCase() === b.title.toLowerCase() && a.artist.toLowerCase() === b.artist.toLowerCase());
+    const sameTrack = (a, b) => (a.key && b.key && a.key === b.key) || (a.title.toLowerCase() === b.title.toLowerCase() && a.artist.toLowerCase() === b.artist.toLowerCase());
     const findInCrate = t => crate.find(c => sameTrack(c, t));
 
     function addToCrate(t, { quiet = false } = {}) {
@@ -1188,7 +1207,8 @@
                 if (seq !== searchSeq) return;
                 if (!res.ok) { const [m, s, d] = httpError(res.status, text); log(d); $('#searchGo').disabled = false; return searchEmpty(m, s); }
                 const data = JSON.parse(text);
-                tracks = (data?.tracks?.hits || []).map(h => h.track).filter(Boolean).map(t => normalizeTrack(t, 'search'));
+                tracks = parseSearch(data);
+                if (!tracks.length) log('search: no tracks parsed, response keys:', Object.keys(data || {}), text.slice(0, 300));
                 searchCache.set(term.toLowerCase(), tracks);
             } catch (e) {
                 if (seq !== searchSeq) return;
@@ -1419,7 +1439,7 @@
         const links = [
             t.url && ['SHAZAM', t.url],
             ['SPOTIFY', `https://open.spotify.com/search/${q}`],
-            ['APPLE', `https://music.apple.com/search?term=${q}`],
+            ['APPLE', t.apple || `https://music.apple.com/search?term=${q}`],
             ['YOUTUBE', `https://www.youtube.com/results?search_query=${q}`],
             ['BEATPORT', `https://www.beatport.com/search?q=${q}`],
             ['DISCOGS', `https://www.discogs.com/search/?q=${q}&type=all`],
