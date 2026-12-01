@@ -593,12 +593,12 @@
                 <button class="switch" role="switch" data-key="haptics" aria-label="Haptics"></button>
             </div>
             <div class="setting stack">
-                <div><h4>Recognition service</h4><p>URL of your deployed SDROCER proxy (it holds the API key server-side). See <b>proxy/</b> in the repo.</p></div>
-                <input class="field" id="proxyInput" type="url" inputmode="url" placeholder="https://sdrocer-proxy.you.workers.dev" spellcheck="false" autocomplete="off">
+                <div><h4>Recognition service</h4><p>Paste your RapidAPI key (Shazam API). It's saved only in this browser and never in the code.</p></div>
+                <input class="field" id="keyInput" type="password" placeholder="RapidAPI key" spellcheck="false" autocomplete="off">
                 <details class="adv">
-                    <summary>No proxy? Use your own RapidAPI key</summary>
-                    <p>Stored only in this browser and sent straight to RapidAPI. Fine for personal use — never paste a key into the code.</p>
-                    <input class="field" id="keyInput" type="password" placeholder="Your RapidAPI key" spellcheck="false" autocomplete="off">
+                    <summary>Using the SDROCER proxy instead?</summary>
+                    <p>If you deployed the Cloudflare Worker from <b>proxy/</b>, paste its URL here. It takes priority over the key.</p>
+                    <input class="field" id="proxyInput" type="url" inputmode="url" placeholder="https://sdrocer-proxy.you.workers.dev" spellcheck="false" autocomplete="off">
                 </details>
                 <div class="svc-row"><span class="svc-state" id="svcState"></span><button class="pill" id="svcTest">TEST CONNECTION</button></div>
             </div>
@@ -904,7 +904,7 @@
             return { res, text };
         } finally { clearTimeout(to); }
     }
-    const NOT_CONFIGURED = ['NOT CONFIGURED', 'Add your SDROCER proxy URL in Settings to start identifying tracks.'];
+    const NOT_CONFIGURED = ['NOT CONFIGURED', 'Tap here to add your RapidAPI key in Settings.'];
     function fetchError(e) {
         if (e.name === 'NotConfigured') return NOT_CONFIGURED;
         if (e.name === 'AbortError') return ['TIMED OUT', 'Check your connection and try again.'];
@@ -1495,7 +1495,7 @@
         document.querySelectorAll('.switch[data-key]').forEach(s => s.setAttribute('aria-checked', !!settings[s.dataset.key]));
         $('#proxyInput').value = settings.proxy;
         $('#keyInput').value = settings.apiKey;
-        if (settings.apiKey) $('.adv').open = true;
+        if (settings.proxy) $('.adv').open = true;
         paintSvc();
     }
     function paintSvc(msg, cls = '') {
@@ -1584,7 +1584,8 @@
     window.addEventListener('resize', resize);
     new ResizeObserver(() => resize()).observe($('#orbWrap'));
     resize(); paintNet(); updateOrb(); renderCrate(); renderRecent();
-    if (!apiConfigured()) status('SETUP NEEDED', 'Open Settings and add your SDROCER proxy URL to start scanning.');
+    if (!apiConfigured()) status('SETUP NEEDED', 'Tap here to add your RapidAPI key and start scanning.');
+    $('.status').addEventListener('click', () => { if (!apiConfigured()) openSettings(); });
     requestAnimationFrame(loop);
     setInterval(() => { if ($('#crate').classList.contains('open')) renderCrate(); }, 60000); // keep "time ago" fresh
 
