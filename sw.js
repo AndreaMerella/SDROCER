@@ -5,7 +5,7 @@
 const SHELL_CACHE = 'waxtrace-shell-v1';
 const ART_CACHE   = 'waxtrace-art-v1';
 const ART_MAX     = 200;
-const PRECACHE    = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
+const PRECACHE    = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon.svg'];
 
 self.addEventListener('install', event => {
     event.waitUntil(

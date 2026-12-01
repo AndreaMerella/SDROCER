@@ -1,20 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <radialGradient id="bg" cx="50%" cy="42%" r="65%">
-      <stop offset="0" stop-color="#2a2412"/><stop offset="1" stop-color="#050505"/>
-    </radialGradient>
-    <radialGradient id="vinyl" cx="45%" cy="40%" r="60%">
-      <stop offset="0" stop-color="#1d1b14"/><stop offset="1" stop-color="#070706"/>
-    </radialGradient>
+    <linearGradient id="faceL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2208"/><stop offset="1" stop-color="#120f05"/></linearGradient>
+    <linearGradient id="faceR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#15120a"/><stop offset="1" stop-color="#080704"/></linearGradient>
+    <radialGradient id="bg" cx="50%" cy="45%" r="65%"><stop offset="0" stop-color="#2a2412"/><stop offset="1" stop-color="#050505"/></radialGradient>
   </defs>
   <rect width="512" height="512" fill="url(#bg)"/>
-  <circle cx="256" cy="256" r="160" fill="url(#vinyl)" stroke="#FFD700" stroke-width="9"/>
-  <g fill="none" stroke="#FFD700">
-    <circle cx="256" cy="256" r="134" stroke-opacity=".26" stroke-width="3"/>
-    <circle cx="256" cy="256" r="114" stroke-opacity=".18" stroke-width="3"/>
-    <circle cx="256" cy="256" r="94" stroke-opacity=".26" stroke-width="3"/>
+  <path d="M66 112V66H112 M446 112V66H400 M66 400V446H112 M446 400V446H400" fill="none" stroke="#FFD700" stroke-opacity=".7" stroke-width="8" stroke-linecap="round"/>
+  <g transform="translate(0 -8)">
+    <polygon points="256.0,150.0 403.0,235.0 256.0,320.0 109.0,235.0" fill="#070604" stroke="#FFD700" stroke-width="6" stroke-linejoin="round"/>
+    <g transform="matrix(0.866 0.5 0 1 226.6 167.0)"><rect x="10" y="-58" width="150" height="188" rx="3" fill="#100e07" stroke="#FFD700" stroke-opacity="0.55" stroke-width="4.2" vector-effect="non-scaling-stroke"/></g>
+    <g transform="matrix(0.866 0.5 0 1 194.3 185.7)"><rect x="10" y="-72" width="150" height="202" rx="3" fill="#100e07" stroke="#FFD700" stroke-opacity="0.55" stroke-width="4.2" vector-effect="non-scaling-stroke"/></g>
+    <g class="pull"><g transform="matrix(0.866 0.5 0 1 164.9 202.7)"><circle cx="85" cy="-116" r="56" fill="#0c0b07" stroke="#FFD700" stroke-width="4.5" vector-effect="non-scaling-stroke"/><circle cx="85" cy="-116" r="42" fill="none" stroke="#FFD700" stroke-opacity=".35" stroke-width="2" vector-effect="non-scaling-stroke"/><circle cx="85" cy="-116" r="30" fill="none" stroke="#FFD700" stroke-opacity=".25" stroke-width="2" vector-effect="non-scaling-stroke"/><circle cx="85" cy="-116" r="15" fill="#FFD700"/><circle cx="85" cy="-116" r="3.5" fill="#070604"/><rect x="10" y="-112" width="150" height="242" rx="3" fill="#1c1708" stroke="#FFD700" stroke-opacity="1" stroke-width="4.2" vector-effect="non-scaling-stroke"/></g></g>
+    <g transform="matrix(0.866 0.5 0 1 135.5 219.7)"><rect x="10" y="-50" width="150" height="180" rx="3" fill="#100e07" stroke="#FFD700" stroke-opacity="0.55" stroke-width="4.2" vector-effect="non-scaling-stroke"/></g>
+    <polygon points="109.0,235.0 256.0,320.0 256.0,440.0 109.0,355.0" fill="url(#faceL)" stroke="#FFD700" stroke-width="6" stroke-linejoin="round"/>
+    <polygon points="256.0,320.0 403.0,235.0 403.0,355.0 256.0,440.0" fill="url(#faceR)" stroke="#FFD700" stroke-width="6" stroke-linejoin="round"/>
+    <g transform="matrix(0.866 0.5 0 1 109 235)"><rect x="55" y="22" width="60" height="16" rx="8" fill="#070604" stroke="#FFD700" stroke-width="3" vector-effect="non-scaling-stroke"/></g>
+    <g transform="matrix(0.866 -0.5 0 1 256 320)"><rect x="30" y="40" width="110" height="44" rx="3" fill="none" stroke="#FFD700" stroke-opacity=".5" stroke-width="2.5" vector-effect="non-scaling-stroke"/><path d="M40 62h14l5-10 8 20 7-14 4 4h52" fill="none" stroke="#FFD700" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></g>
   </g>
-  <path d="M64 256H128l22-62 30 128 26-88 14 22H448" fill="none" stroke="#FFD700" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="256" cy="256" r="42" fill="#FFD700" stroke="#070706" stroke-width="12"/>
-  <circle cx="256" cy="256" r="9" fill="#070706"/>
+  <line x1="92" y1="186" x2="420" y2="186" stroke="#FFD700" stroke-opacity=".55" stroke-width="3"/>
 </svg>

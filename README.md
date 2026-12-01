@@ -155,7 +155,7 @@ SDROCER/
 │   ├── worker.js   # Cloudflare Worker holding the RapidAPI key
 │   └── wrangler.toml
 ├── sw.js           # Service worker (SWR shell, cover-art cache, network-only API)
-├── icon.svg        # Vector icon / favicon
+├── icon.svg        # Vector icon / favicon (record crate)
 ├── icon-192.png    # PWA icon
 └── icon-512.png    # PWA icon
 ```
