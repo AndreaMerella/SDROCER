@@ -229,6 +229,11 @@
         .add-btn svg { width: 16px; }
         .add-btn:hover { background: var(--gold-a); }
         .add-btn.done { background: var(--gold); color: #000; border-color: var(--gold); }
+        .res-head { margin: 10px 2px 2px; font-family: var(--mono); font-size: .58rem; letter-spacing: 3px; color: var(--mute); display: flex; align-items: center; gap: 10px; }
+        .res-head::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+        .res-note { font-size: .72rem; color: var(--dim); padding: 2px 4px 6px; }
+        .badge { display: inline-block; font-family: var(--mono); font-size: .52rem; letter-spacing: 1.5px; padding: 2px 6px; border-radius: 4px; margin-right: 6px; vertical-align: 1px; }
+        .badge.dg { background: #f2f2f2; color: #000; font-weight: 700; }
         .skeleton { height: 70px; border-radius: 12px; background: linear-gradient(90deg, #0e0e0c 0%, #1a1914 50%, #0e0e0c 100%); background-size: 200% 100%; animation: shimmer 1.2s infinite; border: 1px solid var(--line); }
         @keyframes shimmer { to { background-position: -200% 0; } }
         .empty { margin: auto; text-align: center; color: var(--dim); font-family: var(--mono); font-size: .65rem; letter-spacing: 2px; line-height: 2; padding: 20px; }
@@ -697,6 +702,20 @@
             released: (a.releaseDate || '').slice(0, 4), ts: Date.now(), source: 'search', note: ''
         };
     }
+    // Discogs release search result → crate track
+    function normalizeDiscogs(r) {
+        const [artistRaw, ...rest] = (r.title || '').split(' - ');
+        const clean = a => a.replace(/\s*\(\d+\)$/, '').replace(/\*$/, '').trim();   // "Artist (2)" → "Artist"
+        const cover = safeUrl(r.cover_image);
+        return {
+            id: uid(), key: 'dg:' + r.id, title: rest.length ? rest.join(' - ') : (r.title || 'Unknown'),
+            artist: rest.length ? clean(artistRaw) : '', cover: /spacer\.gif/.test(cover) ? '' : cover,
+            url: '', discogs: r.uri ? 'https://www.discogs.com' + r.uri : '', preview: '',
+            genre: (r.style || [])[0] || (r.genre || [])[0] || '', album: '', label: (r.label || [])[0] || '',
+            released: r.year ? String(r.year) : '', format: [...new Set(r.format || [])].slice(0, 3).join(', '),
+            country: r.country || '', ts: Date.now(), source: 'discogs', note: ''
+        };
+    }
     // Accept both search formats: v2 (Apple Music catalog) and legacy v1 (tracks.hits)
     function parseSearch(data) {
         const songs = data?.results?.songs?.data;
@@ -710,7 +729,7 @@
         const legacy = arr.length && arr.every(r => !r.ts);       // v1 stored oldest-first with no timestamps
         const out = arr.filter(r => r && r.title).map((r, i) => ({
             id: r.id || uid(), key: r.key || '', title: r.title, artist: r.artist || '', cover: safeUrl(r.cover),
-            url: safeUrl(r.url), apple: safeUrl(r.apple), preview: safeUrl(r.preview), genre: r.genre || '', album: r.album || '', label: r.label || '',
+            url: safeUrl(r.url), apple: safeUrl(r.apple), discogs: safeUrl(r.discogs), format: r.format || '', country: r.country || '', preview: safeUrl(r.preview), genre: r.genre || '', album: r.album || '', label: r.label || '',
             released: r.released || '', ts: r.ts || (Date.now() - (arr.length - i) * 1000), source: r.source || 'scan', note: r.note || ''
         }));
         return legacy ? out.reverse() : out;
@@ -905,7 +924,10 @@
     async function apiFetch(kind, payload) {
         const base = proxyBase();
         let url, opts;
-        if (base) {
+        if (kind === 'discogs') {
+            if (!base) throw new NotConfigured();          // Discogs needs the proxy (token lives there)
+            url = `${base}/discogs?q=${encodeURIComponent(payload)}`; opts = { method: 'GET' };
+        } else if (base) {
             url = kind === 'detect' ? `${base}/detect` : `${base}/search?term=${encodeURIComponent(payload)}`;
             opts = kind === 'detect' ? { method: 'POST', headers: { 'content-type': 'text/plain' }, body: payload } : { method: 'GET' };
         } else if (settings.apiKey) {
@@ -1200,49 +1222,74 @@
         for (let i = 0; i < 4; i++) { const s = el('div', 'skeleton'); s.style.animationDelay = `${i * 80}ms`; box.appendChild(s); }
         $('#searchGo').disabled = true;
 
-        let tracks = searchCache.get(term.toLowerCase());
-        if (!tracks) {
-            try {
-                const { res, text } = await apiFetch('search', term);
-                if (seq !== searchSeq) return;
-                if (!res.ok) { const [m, s, d] = httpError(res.status, text); log(d); $('#searchGo').disabled = false; return searchEmpty(m, s); }
-                const data = JSON.parse(text);
-                tracks = parseSearch(data);
-                if (!tracks.length) log('search: no tracks parsed, response keys:', Object.keys(data || {}), text.slice(0, 300));
-                searchCache.set(term.toLowerCase(), tracks);
-            } catch (e) {
-                if (seq !== searchSeq) return;
-                $('#searchGo').disabled = false;
-                log(e);
-                const [m, sub] = fetchError(e);
-                return searchEmpty(m, sub);
-            }
+        const ck = term.toLowerCase();
+        let hit = searchCache.get(ck);
+        if (!hit) {
+            // Shazam and Discogs in parallel; either one may fail without hiding the other.
+            const [sz, dg] = await Promise.allSettled([searchShazam(term), searchDiscogs(term)]);
+            if (seq !== searchSeq) return;
+            hit = {
+                shazam: sz.status === 'fulfilled' ? sz.value : [], discogs: dg.status === 'fulfilled' ? dg.value : [],
+                error: sz.status === 'rejected' ? sz.reason : null
+            };
+            if (dg.status === 'rejected') log('discogs search failed:', dg.reason);
+            if (!hit.error) searchCache.set(ck, hit);
         }
         $('#searchGo').disabled = false;
         if (seq !== searchSeq) return;
-        if (!tracks.length) return searchEmpty(`NO RESULTS FOR "${term.toUpperCase()}"`, 'Try fewer words, or just the artist.');
+        if (!hit.shazam.length && !hit.discogs.length) {
+            if (hit.error) { const [m, sub] = hit.error.ui || fetchError(hit.error); return searchEmpty(m, sub); }
+            return searchEmpty(`NO RESULTS FOR "${term.toUpperCase()}"`, 'Try fewer words, or just the artist.');
+        }
 
         box.replaceChildren();
-        tracks.forEach((t, i) => {
-            const row = el('div', 'row'); row.style.setProperty('--i', i);
-            row.tabIndex = 0; row.setAttribute('role', 'button');
-            const body = el('div');
-            body.append(el('div', 'row-title', t.title), el('div', 'row-artist', t.artist));
-            if (t.genre) body.appendChild(el('div', 'row-meta', t.genre));
-            const add = el('button', 'add-btn'); add.setAttribute('aria-label', `Add ${t.title} to crate`);
-            const paint = () => { const inC = !!findInCrate(t); add.classList.toggle('done', inC); add.innerHTML = inC ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">${ICONS.check}</svg>` : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'; };
+        let i = 0;
+        const section = (label, note) => {
+            const h = el('div', 'res-head', label); h.style.setProperty('--i', i); box.appendChild(h);
+            if (note) box.appendChild(el('div', 'res-note', note));
+        };
+        if (hit.shazam.length) { section('TRACKS · SHAZAM'); hit.shazam.forEach(t => box.appendChild(resultRow(t, i++))); }
+        else if (hit.error) section('TRACKS · SHAZAM', 'Shazam search is unavailable right now.');
+        if (hit.discogs.length) { section('RELEASES · DISCOGS'); hit.discogs.forEach(t => box.appendChild(resultRow(t, i++))); }
+    }
+
+    async function searchShazam(term) {
+        const { res, text } = await apiFetch('search', term);
+        if (!res.ok) { const e = new Error(text.slice(0, 200)); e.ui = httpError(res.status, text); log(e.ui[2]); throw e; }
+        const data = JSON.parse(text);
+        const tracks = parseSearch(data);
+        if (!tracks.length) log('search: no tracks parsed, response keys:', Object.keys(data || {}), text.slice(0, 300));
+        return tracks;
+    }
+    async function searchDiscogs(term) {
+        const { res, text } = await apiFetch('discogs', term);
+        if (!res.ok) throw new Error(`discogs HTTP ${res.status}: ${text.slice(0, 200)}`);
+        return (JSON.parse(text).results || []).filter(r => r && r.type === 'release').map(normalizeDiscogs);
+    }
+
+    function resultRow(t, i) {
+        const row = el('div', 'row'); row.style.setProperty('--i', i);
+        row.tabIndex = 0; row.setAttribute('role', 'button');
+        const body = el('div');
+        const title = el('div', 'row-title');
+        if (t.source === 'discogs') title.appendChild(el('span', 'badge dg', 'DISCOGS'));
+        title.appendChild(document.createTextNode(t.title));
+        body.append(title, el('div', 'row-artist', t.artist || '—'));
+        const meta = t.source === 'discogs' ? [t.format, t.released, t.country, t.label].filter(Boolean).join(' · ') : t.genre;
+        if (meta) body.appendChild(el('div', 'row-meta', meta));
+        const add = el('button', 'add-btn'); add.setAttribute('aria-label', `Add ${t.title} to crate`);
+        const paint = () => { const inC = !!findInCrate(t); add.classList.toggle('done', inC); add.innerHTML = inC ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">${ICONS.check}</svg>` : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'; };
+        paint();
+        add.addEventListener('click', e => {
+            e.stopPropagation();
+            const ex = findInCrate(t);
+            if (ex) removeFromCrate(ex.id); else { addToCrate({ ...t, id: uid() }); haptic(12); }
             paint();
-            add.addEventListener('click', e => {
-                e.stopPropagation();
-                const ex = findInCrate(t);
-                if (ex) removeFromCrate(ex.id); else { addToCrate({ ...t, id: uid() }); haptic(12); }
-                paint();
-            });
-            row.addEventListener('click', () => openTrack(findInCrate(t) || t));
-            row.addEventListener('keydown', e => { if (e.key === 'Enter') openTrack(findInCrate(t) || t); });
-            row.append(artNode(t), body, add);
-            box.appendChild(row);
         });
+        row.addEventListener('click', () => openTrack(findInCrate(t) || t));
+        row.addEventListener('keydown', e => { if (e.key === 'Enter') openTrack(findInCrate(t) || t); });
+        row.append(artNode(t), body, add);
+        return row;
     }
     $('#searchForm').addEventListener('submit', e => { e.preventDefault(); runSearch(); });
 
@@ -1250,7 +1297,7 @@
     function bumpCount() { const c = $('#crateCount'); c.classList.add('bump'); setTimeout(() => c.classList.remove('bump'), 300); }
     function sortedFiltered() {
         const q = $('#crateFilter').value.trim().toLowerCase();
-        let list = crate.filter(c => !q || [c.title, c.artist, c.album, c.genre, c.note].join(' ').toLowerCase().includes(q));
+        let list = crate.filter(c => !q || [c.title, c.artist, c.album, c.genre, c.label, c.format, c.note].join(' ').toLowerCase().includes(q));
         const sort = $('#crateSort').value;
         const cmp = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' });
         if (sort === 'old') list = list.slice().sort((a, b) => a.ts - b.ts);
@@ -1272,7 +1319,7 @@
             ci.style.animationDelay = `${Math.min(i, 12) * 30}ms`;
             const body = el('div', 'ci-body');
             body.append(el('div', 'ci-title', t.title), el('div', 'ci-artist', t.artist),
-                        el('div', 'ci-meta', [timeAgo(t.ts), t.source === 'search' ? 'search' : 'scan', t.genre].filter(Boolean).join(' · ')));
+                        el('div', 'ci-meta', [timeAgo(t.ts), t.source === 'scan' ? 'scan' : t.source, t.genre].filter(Boolean).join(' · ')));
             if (t.note) body.appendChild(el('div', 'ci-note', t.note));
             const del = el('button', 'ci-del'); del.setAttribute('aria-label', `Remove ${t.title}`);
             del.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
@@ -1336,7 +1383,7 @@
     $('#exportCsv').addEventListener('click', () => {
         const list = sortedFiltered();
         if (!list.length) return toast('Nothing to export');
-        const cols = ['artist', 'title', 'album', 'genre', 'label', 'released', 'note', 'source', 'url', 'ts'];
+        const cols = ['artist', 'title', 'album', 'format', 'genre', 'label', 'released', 'country', 'note', 'source', 'url', 'discogs', 'ts'];
         const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
         const rows = list.map(t => cols.map(c => esc(c === 'ts' ? new Date(t.ts).toISOString() : t[c])).join(','));
         const csv = [cols.join(','), ...rows].join('\n');
@@ -1415,7 +1462,7 @@
         const inCrate = findInCrate(t);
         const k = $('#shKicker');
         k.className = 'kicker' + (fresh ? ' fresh' : '');
-        k.textContent = fresh ? 'TRACK SECURED · CRATED' : inCrate ? `IN CRATE · ADDED ${timeAgo(inCrate.ts).toUpperCase()}` : 'SEARCH RESULT';
+        k.textContent = fresh ? 'TRACK SECURED · CRATED' : inCrate ? `IN CRATE · ADDED ${timeAgo(inCrate.ts).toUpperCase()}` : t.source === 'discogs' ? 'DISCOGS RELEASE' : 'SEARCH RESULT';
 
         const cover = $('#shCover');
         [...cover.children].forEach(c => { if (c.id !== 'shPlay') c.remove(); });
@@ -1427,7 +1474,7 @@
         $('#shTitle').textContent = t.title;
         $('#shArtist').textContent = t.artist;
         const meta = $('#shMeta'); meta.replaceChildren();
-        [['genre', t.genre], ['album', t.album], ['released', t.released], ['label', t.label]].forEach(([k2, v]) => {
+        [['genre', t.genre], ['album', t.album], ['format', t.format], ['released', t.released], ['label', t.label], ['country', t.country]].forEach(([k2, v]) => {
             if (!v) return;
             const s = el('span', null, k2 + ' '); s.appendChild(el('b', null, v)); meta.appendChild(s);
         });
@@ -1442,7 +1489,7 @@
             ['APPLE', t.apple || `https://music.apple.com/search?term=${q}`],
             ['YOUTUBE', `https://www.youtube.com/results?search_query=${q}`],
             ['BEATPORT', `https://www.beatport.com/search?q=${q}`],
-            ['DISCOGS', `https://www.discogs.com/search/?q=${q}&type=all`],
+            ['DISCOGS', t.discogs || `https://www.discogs.com/search/?q=${q}&type=all`],
             ['BANDCAMP', `https://bandcamp.com/search?q=${q}`],
             ['SOUNDCLOUD', `https://soundcloud.com/search?q=${q}`]
         ].filter(Boolean);
