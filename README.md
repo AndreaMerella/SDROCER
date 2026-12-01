@@ -1,4 +1,6 @@
-# SDROCER
+# WAXTRACE
+
+> Formerly SDROCER. The repo and site address keep the old name for now.
 
 > Audio-scanning tool for a Web3 hybrid workstation.  
 > Hold it up to a speaker. Tap **LISTEN**. The track hits the crate.
@@ -7,7 +9,7 @@
 
 ## What it does
 
-SDROCER captures 5 seconds of microphone audio, encodes it as a standard WAV file, and sends it to the [Shazam API via RapidAPI](https://rapidapi.com/apidojo/api/shazam) for identification. Matched tracks are stored locally in a scrollable **Crate** so your session history persists across page loads.
+WAXTRACE captures 5 seconds of microphone audio, encodes it as a standard WAV file, and sends it to the [Shazam API via RapidAPI](https://rapidapi.com/apidojo/api/shazam) for identification. Matched tracks are stored locally in a scrollable **Crate** so your session history persists across page loads.
 
 Built as a vanilla HTML/JS/CSS Progressive Web App — zero build step, zero dependencies, installable on any mobile device.
 
@@ -78,7 +80,7 @@ Every failure shows a short human-readable headline + hint under the orb. Tap **
 | Response is not JSON | `BAD RESPONSE` |
 | No `track` in response | `NO MATCH` (with a tip based on signal level) |
 
-All status messages are also `console.log`'d with the `[SDROCER]` prefix for easy mobile debugging via remote DevTools or Safari Web Inspector.
+All status messages are also `console.log`'d with the `[WAXTRACE]` prefix for easy mobile debugging via remote DevTools or Safari Web Inspector.
 
 ---|---|
 | Mic permission denied | `MIC DENIED: NotAllowedError` |
@@ -88,7 +90,7 @@ All status messages are also `console.log`'d with the `[SDROCER]` prefix for eas
 | API returns no `track` key | `NO MATCH — RESP KEYS: matches \| …` |
 
 
-All status messages are also `console.log`'d with the `[SDROCER]` prefix for easy mobile debugging via remote DevTools or Safari Web Inspector.
+All status messages are also `console.log`'d with the `[WAXTRACE]` prefix for easy mobile debugging via remote DevTools or Safari Web Inspector.
 
 ---
 
@@ -153,7 +155,7 @@ SDROCER/
 │   ├── worker.js   # Cloudflare Worker holding the RapidAPI key
 │   └── wrangler.toml
 ├── sw.js           # Service worker (SWR shell, cover-art cache, network-only API)
-├── icon.svg        # Vector icon / favicon
+├── icon.svg        # Vector icon / favicon (record crate)
 ├── icon-192.png    # PWA icon
 └── icon-512.png    # PWA icon
 ```

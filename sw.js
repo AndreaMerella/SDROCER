@@ -1,11 +1,11 @@
-// SDROCER Service Worker
+// WAXTRACE Service Worker
 // - App shell: stale-while-revalidate (instant load, picks up new versions on next launch)
 // - Cover art: cache-first runtime cache so the crate looks right offline
 // - Shazam API: network only, never cached
-const SHELL_CACHE = 'sdrocer-shell-v2';
-const ART_CACHE   = 'sdrocer-art-v1';
+const SHELL_CACHE = 'waxtrace-shell-v1';
+const ART_CACHE   = 'waxtrace-art-v1';
 const ART_MAX     = 200;
-const PRECACHE    = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
+const PRECACHE    = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon.svg'];
 
 self.addEventListener('install', event => {
     event.waitUntil(

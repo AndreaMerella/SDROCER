@@ -7,8 +7,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="description" content="SDROCER — hold it up to a speaker, tap LISTEN, the track hits the crate.">
-    <title>SDROCER</title>
+    <meta name="description" content="WAXTRACE — hold it up to a speaker, tap LISTEN, the track hits your crate.">
+    <title>WAXTRACE</title>
 
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -71,13 +71,69 @@
         /* ── HEADER ─────────────────────────────────────────────────── */
         header { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px 6px; }
         .logo {
-            font-weight: 900; letter-spacing: 7px; font-size: 1.35rem; color: var(--gold);
-            text-shadow: 0 0 18px rgba(255,215,0,.35); position: relative; cursor: default;
+            display: flex; align-items: center; gap: 10px; cursor: default;
+            font-weight: 900; letter-spacing: 5px; font-size: 1.25rem; color: var(--gold);
+            text-shadow: 0 0 18px rgba(255,215,0,.35);
         }
-        .logo::after {
-            content: "SDROCER"; position: absolute; left: 0; top: 0; color: transparent;
-            -webkit-text-stroke: 1px rgba(255,215,0,.5); transform: translate(2px, 2px); opacity: .5;
+        .logo .word { display: flex; }
+        .logo .word b { font-weight: 900; }
+        .logo .word i { font-style: normal; font-weight: 300; color: var(--ink); text-shadow: none; }
+        .logo-mark { width: 38px; height: 38px; flex-shrink: 0; overflow: visible;
+            animation: beat .484s cubic-bezier(.2,.8,.3,1) infinite;          /* 124 BPM */
+            will-change: transform, filter; }
+        .logo-mark .sheen { transform-origin: 256px 256px; animation: spin 3s linear infinite; }
+        @keyframes beat {
+            0%   { transform: scale(1.07); filter: drop-shadow(0 0 14px rgba(255,215,0,.75)); }
+            35%  { transform: scale(1);    filter: drop-shadow(0 0 6px rgba(255,215,0,.3)); }
+            100% { transform: scale(1);    filter: drop-shadow(0 0 6px rgba(255,215,0,.3)); }
         }
+        /* while listening the loop drives the pulse from live mic energy */
+        body[data-state="listening"] .logo-mark { animation: none; }
+        body[data-state="listening"] .logo-mark .sheen { animation-duration: .8s; }
+                body[data-state="analyzing"] .logo-mark .sheen { animation-duration: .5s; }
+        body[data-state="matched"] .logo-mark { animation: none; transform: scale(1.12); filter: drop-shadow(0 0 16px rgba(78,230,163,.8)); transition: transform .4s var(--spring); }
+        .logo .word b, .logo .word i {
+            background: linear-gradient(100deg, var(--c) 0%, var(--c) 40%, #fffbe6 50%, var(--c) 60%, var(--c) 100%);
+            background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+            animation: shimmer 5s ease-in-out infinite;
+        }
+        .logo .word b { --c: var(--gold); }
+        .logo .word i { --c: var(--ink); animation-delay: .25s; }
+        .logo .word { animation: wordBeat .968s ease-out infinite; }            /* every 2 beats */
+        @keyframes shimmer { 0%, 55% { background-position: 100% 0; } 100% { background-position: -50% 0; } }
+        @keyframes wordBeat { 0% { filter: drop-shadow(0 0 10px rgba(255,215,0,.55)); } 40%, 100% { filter: drop-shadow(0 0 2px rgba(255,215,0,.15)); } }
+        .logo-flip { display: inline-flex; animation: flipJump 9s cubic-bezier(.3,1.4,.5,1) infinite; animation-delay: 2s; }
+        @keyframes flipJump {
+            0%, 88% { transform: none; }
+            92% { transform: translateY(-7px) rotate(200deg); }
+            96% { transform: translateY(0) rotate(360deg); }
+            100% { transform: rotate(360deg); }
+        }
+        body[data-state="listening"] .logo-flip { animation: none; }
+
+        /* big button: breathing + sonar ripples while idle */
+        .ripple { position: absolute; left: 50%; top: 50%; width: var(--orb); aspect-ratio: 1; border-radius: 50%;
+            border: 2px solid rgba(255,215,0,.45); transform: translate(-50%,-50%) scale(1); opacity: 0; pointer-events: none;
+            animation: ripple 2.8s ease-out infinite; }
+        .ripple.r2 { animation-delay: 1.4s; }
+        @keyframes ripple { 0% { transform: translate(-50%,-50%) scale(1); opacity: .55; } 100% { transform: translate(-50%,-50%) scale(1.55); opacity: 0; } }
+        body:not([data-state="idle"]) .ripple { display: none; }
+        body[data-state="idle"] .orb { animation: orbBreathe 3.2s ease-in-out infinite; }
+        body[data-state="idle"] .orb:hover, body[data-state="idle"] .orb:active { animation-play-state: paused; }
+        @keyframes orbBreathe { 50% { transform: scale(1.025); box-shadow: inset 0 2px 0 rgba(255,255,255,.05), inset 0 -20px 40px rgba(0,0,0,.6), 0 25px 60px rgba(0,0,0,.7), 0 0 50px rgba(255,215,0,.12); } }
+        body[data-state="idle"] .orb-icon { animation: micBob 1.6s ease-in-out infinite; }
+        @keyframes micBob { 50% { transform: translateY(-3px); } }
+
+        /* here and there */
+        .tabs::before { animation: tabGlow 1.936s ease-in-out infinite; }
+        @keyframes tabGlow { 50% { box-shadow: 0 0 28px rgba(255,215,0,.25); } }
+        .search-go { overflow: hidden; }
+        .search-go::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.55) 50%, transparent 70%); transform: translateX(-120%); animation: btnShine 4s ease-in-out infinite; }
+        @keyframes btnShine { 0%, 70% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+        .crate-empty svg { animation: float 3s ease-in-out infinite; }
+        @keyframes float { 50% { transform: translateY(-4px); } }
+        @media (max-width: 380px) { .net span { display: none; } .net { padding: 9px; } }
+        @media (max-width: 360px) { .logo { letter-spacing: 3px; font-size: 1.05rem; } }
         body[data-state="listening"] .logo { animation: flicker 2.4s infinite; }
         @keyframes flicker { 0%,100%{opacity:1} 47%{opacity:1} 48%{opacity:.55} 49%{opacity:1} 80%{opacity:.85} }
         .hdr-right { display: flex; align-items: center; gap: 6px; }
@@ -454,7 +510,24 @@
 
     <div class="app">
         <header>
-            <div class="logo" aria-label="SDROCER">SDROCER</div>
+            <div class="logo" aria-label="WAXTRACE">
+                <span class="logo-flip"><svg class="logo-mark" viewBox="48 48 416 416" aria-hidden="true"><defs>
+      <clipPath id="discH"><circle cx="256" cy="256" r="193"/></clipPath>
+      <radialGradient id="shineH" cx="256" cy="256" r="193" gradientUnits="userSpaceOnUse"><stop offset=".3" stop-color="#fff" stop-opacity="0"/><stop offset=".65" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity=".06"/></radialGradient>
+      <filter id="softH" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="7"/></filter>
+    </defs>
+    <circle cx="256" cy="256" r="200" fill="#050505" stroke="#FFD700" stroke-width="12"/>
+    <g clip-path="url(#discH)">
+      <circle cx="256" cy="256" r="191" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="188" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="185" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="182" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="179" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="176" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="173" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="170" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="167" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="164" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="161" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="158" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="155" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="152" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="149" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="146" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="143" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="140" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="137" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="134" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="131" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="128" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="125" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="122" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="119" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="116" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="113" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="110" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="107" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="104" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="101" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="98" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="95" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="92" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="89" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="86" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="83" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="80" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="77" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="74" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="71" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="68" fill="none" stroke="#fff" stroke-opacity="0.045" stroke-width="1.2"/><circle cx="256" cy="256" r="65" fill="none" stroke="#fff" stroke-opacity="0.075" stroke-width="1.2"/><circle cx="256" cy="256" r="162" fill="none" stroke="#000" stroke-opacity=".85" stroke-width="3.5"/><circle cx="256" cy="256" r="131" fill="none" stroke="#000" stroke-opacity=".85" stroke-width="3.5"/><circle cx="256" cy="256" r="101" fill="none" stroke="#000" stroke-opacity=".85" stroke-width="3.5"/>
+      <g class="sheen" filter="url(#softH)"><path d="M256 256L113.3 127.5A192 192 0 0 1 184.1 78.0Z" fill="url(#shineH)"/><path d="M256 256L398.7 384.5A192 192 0 0 1 327.9 434.0Z" fill="url(#shineH)"/></g>
+      <circle cx="256" cy="256" r="62" fill="#050505"/>
+    </g>
+    <g transform="translate(257 257) scale(.86) translate(-257 -257)">
+      <path d="M118 184L156 330L195 234L234 330L272 184M298 184H396M347 184V330" fill="none" stroke="#050505" stroke-width="50" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="3"/>
+      <path d="M118 184L156 330L195 234L234 330L272 184M298 184H396M347 184V330" fill="none" stroke="#FFD700" stroke-width="36" stroke-linecap="square" stroke-linejoin="miter" stroke-miterlimit="3"/>
+    </g></svg></span>
+                <span class="word"><b>WAX</b><i>TRACE</i></span>
+            </div>
             <div class="hdr-right">
                 <div class="net" id="net" title="Network status"><i></i><span>ONLINE</span></div>
                 <button class="icon-btn" id="settingsBtn" aria-label="Settings">
@@ -476,6 +549,7 @@
             <!-- SCAN VIEW -->
             <section class="view" id="scanView" role="tabpanel" data-active="true">
                 <div class="orb-wrap" id="orbWrap">
+                    <span class="ripple"></span><span class="ripple r2"></span>
                     <canvas id="orbViz" aria-hidden="true"></canvas>
                     <button class="orb" id="orb" aria-label="Listen and identify track">
                         <svg class="orb-icon" id="orbIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
@@ -601,17 +675,17 @@
                 <div><h4>Recognition service</h4><p>Paste your RapidAPI key (Shazam API). It's saved only in this browser and never in the code.</p></div>
                 <input class="field" id="keyInput" type="password" placeholder="RapidAPI key" spellcheck="false" autocomplete="off">
                 <details class="adv">
-                    <summary>Using the SDROCER proxy instead?</summary>
+                    <summary>Using the WAXTRACE proxy instead?</summary>
                     <p>If you deployed the Cloudflare Worker from <b>proxy/</b>, paste its URL here. It takes priority over the key.</p>
                     <input class="field" id="proxyInput" type="url" inputmode="url" placeholder="https://sdrocer-proxy.you.workers.dev" spellcheck="false" autocomplete="off">
                 </details>
                 <div class="svc-row"><span class="svc-state" id="svcState"></span><button class="pill" id="svcTest">TEST CONNECTION</button></div>
             </div>
             <div class="setting" id="installRow" hidden>
-                <div><h4>Install app</h4><p>Add SDROCER to your home screen for one-tap scanning.</p></div>
+                <div><h4>Install app</h4><p>Add WAXTRACE to your home screen for one-tap scanning.</p></div>
                 <button class="btn primary" id="installBtn">INSTALL</button>
             </div>
-            <div class="about">SDROCER · AUDIO → SHAZAM → CRATE<br>RECOGNITION VIA SHAZAM / RAPIDAPI · CRATE STORED ON THIS DEVICE</div>
+            <div class="about">WAXTRACE · AUDIO → SHAZAM + DISCOGS → CRATE<br>RECOGNITION VIA SHAZAM / RAPIDAPI · CRATE STORED ON THIS DEVICE</div>
         </div>
     </aside>
 
@@ -620,7 +694,7 @@
     <script>
     'use strict';
     // ─── CONFIG ──────────────────────────────────────────────────────────
-    // No API key lives in this file. Requests go through the SDROCER proxy (see /proxy),
+    // No API key lives in this file. Requests go through the WAXTRACE proxy (see /proxy),
     // which holds the RapidAPI key server-side. Set DEFAULT_PROXY to your deployed worker URL,
     // or paste it in Settings → Recognition service (saved on this device).
     const DEFAULT_PROXY = 'https://sdrocer-proxy.andrea-merella-audio.workers.dev';
@@ -637,9 +711,16 @@
         get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
         set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { toast('Storage full — could not save crate', { type: 'err' }); } }
     };
+    // App was called SDROCER before: carry saved crate / settings / searches over once.
+    for (const k of ['crate', 'settings', 'recent']) {
+        try {
+            const old = localStorage.getItem('sdrocer_' + k);
+            if (old != null && localStorage.getItem('waxtrace_' + k) == null) localStorage.setItem('waxtrace_' + k, old);
+        } catch {}
+    }
     const safeUrl = u => (typeof u === 'string' && /^https:\/\//i.test(u)) ? u : '';
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const log = (...a) => console.log('[SDROCER]', ...a);
+    const log = (...a) => console.log('[WAXTRACE]', ...a);
 
     function timeAgo(ts) {
         const s = Math.max(1, Math.round((Date.now() - ts) / 1000));
@@ -673,8 +754,8 @@
     }
 
     // ─── SETTINGS ────────────────────────────────────────────────────────
-    const settings = Object.assign({ duration: 5, haptics: true, autoOpen: true, autoRetry: false, proxy: '', apiKey: '' }, store.get('sdrocer_settings', {}));
-    const saveSettings = () => store.set('sdrocer_settings', settings);
+    const settings = Object.assign({ duration: 5, haptics: true, autoOpen: true, autoRetry: false, proxy: '', apiKey: '' }, store.get('waxtrace_settings', {}));
+    const saveSettings = () => store.set('waxtrace_settings', settings);
     const haptic = p => { if (settings.haptics && navigator.vibrate) try { navigator.vibrate(p); } catch {} };
 
     // ─── CRATE MODEL ─────────────────────────────────────────────────────
@@ -734,8 +815,8 @@
         }));
         return legacy ? out.reverse() : out;
     }
-    let crate = migrate(store.get('sdrocer_crate', []));
-    const saveCrate = () => store.set('sdrocer_crate', crate);
+    let crate = migrate(store.get('waxtrace_crate', []));
+    const saveCrate = () => store.set('waxtrace_crate', crate);
     const sameTrack = (a, b) => (a.key && b.key && a.key === b.key) || (a.title.toLowerCase() === b.title.toLowerCase() && a.artist.toLowerCase() === b.artist.toLowerCase());
     const findInCrate = t => crate.find(c => sameTrack(c, t));
 
@@ -1012,6 +1093,7 @@
     const bg = $('#bg'), bctx = bg.getContext('2d');
     const ov = $('#orbViz'), octx = ov.getContext('2d');
     const orbEl = $('#orb');
+    const logoMark = $('.logo-mark');
     let W = 0, H = 0, DPR = 1, energy = 0, particles = [], orbCenter = { x: 0, y: 0 }, lastT = 0, lastCount = -1;
 
     function resize() {
@@ -1155,6 +1237,10 @@
         } else if (state === 'analyzing') target = .25 + .1 * Math.sin(t / 200);
         else lastCount = -1;
         energy += (target - energy) * (target > energy ? .3 : .06);
+        if (state === 'listening') {
+            logoMark.style.transform = `scale(${(1 + energy * .12).toFixed(3)})`;
+            logoMark.style.filter = `drop-shadow(0 0 ${(6 + energy * 22).toFixed(1)}px rgba(255,215,0,${(.3 + energy * .6).toFixed(2)}))`;
+        } else if (logoMark.style.transform) { logoMark.style.transform = ''; logoMark.style.filter = ''; }
         drawBg(dt, t);
         if (mode === 'scan') drawOrb(t);
     }
@@ -1190,7 +1276,7 @@
 
     // ─── SEARCH ──────────────────────────────────────────────────────────
     const searchCache = new Map();
-    let recent = store.get('sdrocer_recent', []);
+    let recent = store.get('waxtrace_recent', []);
     let searchSeq = 0;
 
     function renderRecent() {
@@ -1215,7 +1301,7 @@
         if (!term) return;
         $('#searchInput').blur();
         recent = [term, ...recent.filter(r => r.toLowerCase() !== term.toLowerCase())].slice(0, 8);
-        store.set('sdrocer_recent', recent); renderRecent();
+        store.set('waxtrace_recent', recent); renderRecent();
 
         const seq = ++searchSeq;
         const box = $('#results'); box.replaceChildren();
@@ -1388,7 +1474,7 @@
         const rows = list.map(t => cols.map(c => esc(c === 'ts' ? new Date(t.ts).toISOString() : t[c])).join(','));
         const csv = [cols.join(','), ...rows].join('\n');
         const a = el('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-        a.download = `sdrocer-crate-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.download = `waxtrace-crate-${new Date().toISOString().slice(0, 10)}.csv`;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 2000);
         toast(`Exported ${list.length} tracks`, { type: 'ok' });
@@ -1521,7 +1607,7 @@
     $('#shCopy').addEventListener('click', () => copyText(`${sheetTrack.artist} — ${sheetTrack.title}`));
     $('#shShare').addEventListener('click', () => {
         const t = sheetTrack;
-        navigator.share({ title: `${t.title} — ${t.artist}`, text: `${t.artist} — ${t.title} (found with SDROCER)`, url: t.url || undefined }).catch(() => {});
+        navigator.share({ title: `${t.title} — ${t.artist}`, text: `${t.artist} — ${t.title} (found with WAXTRACE)`, url: t.url || undefined }).catch(() => {});
     });
     function autoGrow(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight + 2) + 'px'; }
     let noteTimer;
