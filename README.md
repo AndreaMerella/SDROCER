@@ -17,12 +17,12 @@ Built as a vanilla HTML/JS/CSS Progressive Web App — zero build step, zero dep
 
 | Layer | Tech |
 |---|---|
-| UI | Vanilla HTML + CSS (dark theme, gold accents) |
+| UI | Vanilla HTML + CSS + Canvas (dark theme, gold accents, reactive visuals) |
 | Audio capture | Web Audio API — `AudioContext` + `ScriptProcessorNode` |
 | Audio format | 16-bit mono WAV (built in JS, no codec dependency) |
-| Recognition | Shazam `songs/v2/detect` via RapidAPI |
+| Recognition | Shazam `songs/v2/detect` via RapidAPI, through a Cloudflare Worker proxy |
 | Persistence | `localStorage` |
-| PWA | `manifest.json` + `sw.js` (cache-first shell, network-first API) |
+| PWA | `manifest.json` + `sw.js` (stale-while-revalidate shell, cached cover art, network-only API) |
 
 ---
 
@@ -36,8 +36,8 @@ The current pipeline avoids `MediaRecorder` entirely:
 ```
 getUserMedia()
     → AudioContext.createMediaStreamSource()
-    → AnalyserNode          (drives the frequency visualizer)
-    → ScriptProcessorNode   (collects raw Float32 PCM samples)
+    → AnalyserNode          (drives the orb visualizer + weak-signal check)
+    → ScriptProcessorNode   (writes raw Float32 PCM into a preallocated buffer)
     → encodeWAV()           (builds a proper RIFF/WAV header in JS)
     → arrayBufferToBase64() (chunked, no call-stack overflow)
     → POST /songs/v2/detect (body: raw base64, content-type: text/plain)
@@ -47,18 +47,46 @@ getUserMedia()
 
 ---
 
+## Interface
+
+| Area | What it does |
+|---|---|
+| **Orb** | Tap to listen, tap again to cancel. A radial spectrum reacts to the mic live; a progress ring + countdown shows capture time. States: idle → listening → analyzing → secured / retry. |
+| **Signal check** | Warns `SIGNAL WEAK — MOVE CLOSER` mid-capture if the mic hears almost nothing, and explains quiet captures on no-match. |
+| **Ambient field** | Full-screen particle field + glow that react to audio energy; burst on match. Respects `prefers-reduced-motion`. |
+| **Track card** | Bottom sheet with cover art, genre/album/label/release, 30s preview player, copy/share, a per-track note (key, BPM…), and dig-deeper links (Shazam, Spotify, Apple, YouTube, Beatport, Discogs, Bandcamp, SoundCloud). Drag down to dismiss. |
+| **Search** | Shazam catalogue search with cover art, quick add (+) per result, recent-search chips and cached results (saves API quota). |
+| **Crate** | Swipe-able tray of cover cards; open it for a full list with filter, sort (newest / oldest / artist / title), copy as text, CSV export, per-track delete with **undo**, and two-step clear with undo. Duplicates are bumped to the top instead of added twice. |
+| **Settings** | Capture length (5 / 8 / 12s), auto-retry on no match, auto-open track card, haptics, install-app button. |
+| **Shortcuts** | `Space` listen/cancel · `/` search · `1` / `2` switch tab · `C` crate · `Esc` close. Swipe left/right to switch tabs on mobile. |
+
 ## Error transparency
 
-Every failure surface is now visible directly in `#ui-status` (the monospace status line above the button):
+Every failure shows a short human-readable headline + hint under the orb. Tap **SHOW DETAILS** for the raw diagnostic (HTTP status, response excerpt, capture RMS, sample rate):
 
-| Situation | Status line shows |
+| Situation | Headline |
 |---|---|
+| Mic permission denied | `MIC DENIED` |
+| No `getUserMedia` (HTTP / old browser) | `MIC UNAVAILABLE` |
+| Device offline | `OFFLINE` |
+| Network failure / >20s | `NETWORK ERROR` / `TIMED OUT` |
+| HTTP 429 | `RATE LIMITED` |
+| No proxy URL / key set | `NOT CONFIGURED` |
+| Proxy rejects this site | `ORIGIN BLOCKED` |
+| Proxy has no secret | `PROXY NOT READY` |
+| HTTP 401 / 403 | `API KEY REJECTED` |
+| Response is not JSON | `BAD RESPONSE` |
+| No `track` in response | `NO MATCH` (with a tip based on signal level) |
+
+All status messages are also `console.log`'d with the `[SDROCER]` prefix for easy mobile debugging via remote DevTools or Safari Web Inspector.
+
+---|---|
 | Mic permission denied | `MIC DENIED: NotAllowedError` |
 | Network timeout / offline | `NETWORK ERR: Failed to fetch` |
 | API returns non-2xx | `HTTP 429: Too Many Requests …` |
 | Response is not valid JSON | `BAD JSON: <first 120 chars>` |
 | API returns no `track` key | `NO MATCH — RESP KEYS: matches \| …` |
-| API returns a message field | `API MSG: <message text>` |
+
 
 All status messages are also `console.log`'d with the `[SDROCER]` prefix for easy mobile debugging via remote DevTools or Safari Web Inspector.
 
@@ -66,16 +94,26 @@ All status messages are also `console.log`'d with the `[SDROCER]` prefix for eas
 
 ## Setup
 
-### 1. RapidAPI key
+### 1. API key → proxy (keeps the key off the client)
 
-Sign up at [rapidapi.com](https://rapidapi.com) and subscribe to the **Shazam** API (free tier is sufficient for testing).  
-Replace the key in `index.html`:
+The app contains **no API key**. All Shazam calls go through a tiny Cloudflare Worker in [`proxy/`](proxy/) that holds the key as a server-side secret and forwards only the two endpoints the app needs (`POST /detect`, `GET /search`). It only answers to sites listed in `ALLOWED_ORIGINS`.
 
-```js
-const API_KEY = 'YOUR_RAPIDAPI_KEY_HERE';
+1. Sign up at [rapidapi.com](https://rapidapi.com) and subscribe to the **Shazam** API (free tier is fine).
+2. Deploy the proxy (free Cloudflare account):
+
+```bash
+cd proxy
+npx wrangler login
+npx wrangler secret put RAPIDAPI_KEY     # paste your key when prompted
+npx wrangler deploy                      # prints https://sdrocer-proxy.<you>.workers.dev
 ```
 
-> **Note:** The key in this repo is a public demo key. Rotate it before deploying anywhere public.
+3. Edit `ALLOWED_ORIGINS` in `proxy/wrangler.toml` to list where the app is hosted (e.g. `https://<user>.github.io`), and redeploy.
+4. Point the app at the proxy — either set `DEFAULT_PROXY` in `index.html`, or paste the URL in **Settings → Recognition service** and tap **TEST CONNECTION**.
+
+**Personal-use fallback:** Settings also accepts your own RapidAPI key. It is stored only in that browser's `localStorage` and never committed.
+
+> ⚠️ A key was committed to this repo's history in earlier versions. Treat it as leaked: **rotate it in the RapidAPI dashboard** and use the new one only as the proxy secret.
 
 ### 2. Serve locally (HTTPS required for mic)
 
@@ -101,7 +139,7 @@ git push origin main
 On iOS Safari: **Share → Add to Home Screen**  
 On Android Chrome: tap the **Install app** banner or use the three-dot menu.
 
-Icons (`icon-192.png`, `icon-512.png`) are referenced in `manifest.json` — add your own or generate them from any icon generator.
+Icons (`icon.svg`, `icon-192.png`, `icon-512.png`) are included — replace them with your own artwork if you like.
 
 ---
 
@@ -111,9 +149,13 @@ Icons (`icon-192.png`, `icon-512.png`) are referenced in `manifest.json` — add
 SDROCER/
 ├── index.html      # App shell, all CSS and JS inline
 ├── manifest.json   # PWA manifest
-├── sw.js           # Service worker (cache-first shell, network-first API)
-├── icon-192.png    # PWA icon (add your own)
-└── icon-512.png    # PWA icon (add your own)
+├── proxy/
+│   ├── worker.js   # Cloudflare Worker holding the RapidAPI key
+│   └── wrangler.toml
+├── sw.js           # Service worker (SWR shell, cover-art cache, network-only API)
+├── icon.svg        # Vector icon / favicon
+├── icon-192.png    # PWA icon
+└── icon-512.png    # PWA icon
 ```
 
 ---
@@ -134,4 +176,4 @@ SDROCER/
 
 - The Shazam free tier rate-limits aggressively. If you see `HTTP 429`, wait a minute.
 - `ScriptProcessorNode` runs on the main thread — very long recordings on low-end devices may drop frames. For production, migrate to `AudioWorkletProcessor` once iOS support is stable.
-- The API key is embedded in client-side JS. For a production build, proxy requests through a serverless function to keep the key server-side.
+- The proxy restricts callers by `Origin`, which stops other websites from using it from a browser but not scripts that fake the header. For heavier abuse protection add a Cloudflare rate-limiting rule on the worker route.
