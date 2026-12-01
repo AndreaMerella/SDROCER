@@ -592,7 +592,7 @@
                 <div><h4>Haptics</h4><p>Vibrate on start, match and errors (supported devices).</p></div>
                 <button class="switch" role="switch" data-key="haptics" aria-label="Haptics"></button>
             </div>
-            <div class="setting stack">
+            <div class="setting stack" id="svcRow">
                 <div><h4>Recognition service</h4><p>Paste your RapidAPI key (Shazam API). It's saved only in this browser and never in the code.</p></div>
                 <input class="field" id="keyInput" type="password" placeholder="RapidAPI key" spellcheck="false" autocomplete="off">
                 <details class="adv">
@@ -1583,6 +1583,8 @@
     $('#orb').addEventListener('click', toggleScan);
     window.addEventListener('resize', resize);
     new ResizeObserver(() => resize()).observe($('#orbWrap'));
+    // When the app ships with a proxy, visitors never see any key/proxy setup.
+    if (DEFAULT_PROXY) $('#svcRow').hidden = true;
     resize(); paintNet(); updateOrb(); renderCrate(); renderRecent();
     if (!apiConfigured()) status('SETUP NEEDED', 'Tap here to add your RapidAPI key and start scanning.');
     $('.status').addEventListener('click', () => { if (!apiConfigured()) openSettings(); });
