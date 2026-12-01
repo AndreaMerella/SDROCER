@@ -78,11 +78,11 @@
         .logo .word { display: flex; }
         .logo .word b { font-weight: 900; }
         .logo .word i { font-style: normal; font-weight: 300; color: var(--ink); text-shadow: none; }
-        .logo-mark { width: 34px; height: 43px; flex-shrink: 0; filter: drop-shadow(0 0 8px rgba(255,215,0,.3)); }
+        .logo-mark { width: 36px; height: 38px; flex-shrink: 0; filter: drop-shadow(0 0 8px rgba(255,215,0,.3)); }
         .logo-mark .pull { transition: transform .5s var(--spring); }
         body[data-state="listening"] .logo-mark .pull { animation: pullUp .6s ease-in-out infinite alternate; }
-        body[data-state="matched"] .logo-mark .pull { transform: translateY(-40px); }
-        @keyframes pullUp { to { transform: translateY(-28px); } }
+        body[data-state="matched"] .logo-mark .pull { transform: translateY(-34px); }
+        @keyframes pullUp { to { transform: translateY(-22px); } }
         @media (max-width: 380px) { .net span { display: none; } .net { padding: 9px; } }
         @media (max-width: 360px) { .logo { letter-spacing: 3px; font-size: 1.05rem; } }
         body[data-state="listening"] .logo { animation: flicker 2.4s infinite; }
@@ -462,15 +462,15 @@
     <div class="app">
         <header>
             <div class="logo" aria-label="WAXTRACE">
-                <svg class="logo-mark" viewBox="90 40 330 420" aria-hidden="true">
-                    <g class="pull"><g transform="matrix(0.866 0.5 0 1 165 202)">
-                        <circle cx="85" cy="-120" r="58" fill="#0c0b07" stroke="#FFD700" stroke-width="22" vector-effect="non-scaling-stroke"/>
-                        <circle cx="85" cy="-120" r="18" fill="#FFD700"/>
-                        <rect x="10" y="-100" width="150" height="230" rx="4" fill="#1c1708" stroke="#FFD700" stroke-width="20"/>
-                    </g></g>
-                    <polygon points="109,235 256,320 256,440 109,355" fill="#1d1806" stroke="#FFD700" stroke-width="22" stroke-linejoin="round"/>
-                    <polygon points="256,320 403,235 403,355 256,440" fill="#0b0904" stroke="#FFD700" stroke-width="22" stroke-linejoin="round"/>
-                    <polyline points="109,235 256,150 403,235" fill="none" stroke="#FFD700" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+                <svg class="logo-mark" viewBox="96 118 320 334" aria-hidden="true">
+                    <polygon points="256,150 403,235 256,320 109,235" fill="#070604" stroke="#FFD700" stroke-width="22" stroke-linejoin="round"/>
+    <g class="pull"><g transform="matrix(0.866 0.5 0 1 182.5 192.5)">
+      <circle cx="85" cy="-14" r="74" fill="#0c0b07" stroke="#FFD700" stroke-width="22"/>
+      <circle cx="85" cy="-14" r="26" fill="#FFD700"/>
+      <circle cx="85" cy="-14" r="7" fill="#070604"/>
+    </g></g>
+    <polygon points="109,235 256,320 256,440 109,355" fill="#1d1806" stroke="#FFD700" stroke-width="22" stroke-linejoin="round"/>
+    <polygon points="256,320 403,235 403,355 256,440" fill="#0b0904" stroke="#FFD700" stroke-width="22" stroke-linejoin="round"/>
                 </svg>
                 <span class="word"><b>WAX</b><i>TRACE</i></span>
             </div>
