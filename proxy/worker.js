@@ -1,13 +1,15 @@
 // SDROCER API proxy — Cloudflare Worker
 //
-// Keeps the RapidAPI key server-side. The browser only ever talks to this worker,
-// which forwards exactly two Shazam endpoints and nothing else (not an open proxy).
+// Keeps the RapidAPI key and Discogs token server-side. The browser only ever talks to this
+// worker, which forwards exactly these three endpoints and nothing else (not an open proxy).
 //
 //   POST /detect          body: base64 WAV (text/plain)  →  shazam songs/v2/detect
 //   GET  /search?term=…                                  →  shazam v2/search
+//   GET  /discogs?q=…                                    →  discogs database/search (releases)
 //
 // Secrets / vars (see wrangler.toml):
 //   RAPIDAPI_KEY     (secret)  your RapidAPI key — set with `wrangler secret put RAPIDAPI_KEY`
+//   DISCOGS_TOKEN    (secret)  Discogs personal access token (discogs.com → Settings → Developers)
 //   ALLOWED_ORIGINS  (var)     comma-separated origins allowed to call the proxy,
 //                              e.g. "https://andreamerella.github.io,http://localhost:8080"
 
@@ -33,9 +35,20 @@ export default {
         // Browsers send Origin on cross-origin fetches; reject anything not on the allowlist.
         if (!originOk) return reply(403, { message: 'Origin not allowed' });
         if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-        if (!env.RAPIDAPI_KEY) return reply(500, { message: 'Proxy misconfigured: RAPIDAPI_KEY secret not set' });
-
         const url = new URL(request.url);
+
+        if (url.pathname === '/discogs' && request.method === 'GET') {
+            if (!env.DISCOGS_TOKEN) return reply(500, { message: 'Proxy misconfigured: DISCOGS_TOKEN secret not set' });
+            const q = (url.searchParams.get('q') || '').trim().slice(0, MAX_TERM);
+            if (!q) return reply(400, { message: 'Missing q' });
+            const params = new URLSearchParams({ q, type: 'release', per_page: '12' });
+            const dg = await fetch(`https://api.discogs.com/database/search?${params}`, {
+                headers: { 'Authorization': `Discogs token=${env.DISCOGS_TOKEN}`, 'User-Agent': 'SDROCER/1.0 +https://github.com/AndreaMerella/SDROCER' }
+            });
+            return reply(dg.status, await dg.text(), dg.headers.get('content-type') || 'application/json');
+        }
+
+        if (!env.RAPIDAPI_KEY) return reply(500, { message: 'Proxy misconfigured: RAPIDAPI_KEY secret not set' });
         const upstreamHeaders = { 'X-RapidAPI-Key': env.RAPIDAPI_KEY, 'X-RapidAPI-Host': UPSTREAM_HOST };
         let upstream;
 
