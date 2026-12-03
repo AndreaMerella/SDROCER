@@ -501,6 +501,33 @@
             *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
             .grain { display: none; }
         }
+
+        /* ── MIX SUGGESTIONS ───────────────────────────────────────────── */
+        .mixes-with { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+        .mix-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.02); cursor: pointer; transition: .2s; }
+        .mix-item:hover { border-color: rgba(255,215,0,.3); background: var(--gold-a); }
+        .mix-art { width: 36px; height: 36px; border-radius: 6px; flex-shrink: 0; overflow: hidden; }
+        .mix-art .ph { font-size: .9rem; }
+        .mix-title { font-size: .78rem; font-weight: 700; letter-spacing: .5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .mix-sub { font-family: var(--mono); font-size: .58rem; letter-spacing: 1px; color: var(--mute); margin-top: 2px; }
+        .mix-info { min-width: 0; flex: 1; }
+
+        /* ── SAVE UNKNOWN BAR ───────────────────────────────────────────── */
+        .save-unknown-bar { margin: 10px 20px 0; padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(255,215,0,.3); background: rgba(255,215,0,.06); display: flex; flex-direction: column; gap: 10px; align-items: center; }
+        .save-unknown-label { font-family: var(--mono); font-size: .64rem; letter-spacing: 2px; color: var(--gold); text-align: center; }
+        .save-unknown-actions { display: flex; gap: 8px; }
+        .save-unknown-actions .btn { height: 40px; font-size: .66rem; padding: 0 14px; }
+
+        /* ── FAIR MODE ──────────────────────────────────────────────────── */
+        .fair-pill { font-family: var(--mono); font-size: .6rem; letter-spacing: 2px; padding: 6px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--mute); transition: .2s; }
+        .fair-pill.active { background: var(--gold); color: #000; border-color: var(--gold); }
+        .fair-result { margin: 10px 20px 0; padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(255,215,0,.35); background: rgba(255,215,0,.07); display: flex; flex-direction: column; gap: 12px; align-items: center; animation: slideUp .3s var(--spring); }
+        .fair-track-info { text-align: center; }
+        .fair-title { font-weight: 900; font-size: 1rem; letter-spacing: .5px; }
+        .fair-artist { color: var(--gold); font-size: .8rem; margin-top: 4px; letter-spacing: 1px; }
+        .fair-actions { display: flex; gap: 8px; }
+        .fair-actions .btn { height: 44px; font-size: .68rem; padding: 0 18px; }
+        @keyframes slideUp { from { transform: translateY(16px); opacity: 0; } }
     </style>
 </head>
 <body data-state="idle">
@@ -530,6 +557,7 @@
             </div>
             <div class="hdr-right">
                 <div class="net" id="net" title="Network status"><i></i><span>ONLINE</span></div>
+                <button class="pill fair-pill" id="fairBtn" title="Fair mode — rapid scan with quick crate/want/skip">FAIR</button>
                 <button class="icon-btn" id="settingsBtn" aria-label="Settings">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
                 </button>
@@ -564,6 +592,24 @@
                     <button class="detail-btn" id="detailBtn" hidden>SHOW DETAILS</button>
                     <pre class="status-detail" id="statusDetail" hidden></pre>
                     <div class="kbd-hint"><kbd>SPACE</kbd> listen · <kbd>/</kbd> search · <kbd>C</kbd> crate</div>
+                </div>
+                <div class="save-unknown-bar" id="saveUnknownBar" hidden>
+                    <div class="save-unknown-label">NOT IN SHAZAM — WHITE LABEL?</div>
+                    <div class="save-unknown-actions">
+                        <button class="btn primary" id="saveUnknownBtn">SAVE AS UNKNOWN</button>
+                        <button class="btn" id="dismissUnknownBtn">DISMISS</button>
+                    </div>
+                </div>
+                <div class="fair-result" id="fairResult" hidden>
+                    <div class="fair-track-info">
+                        <div class="fair-title" id="fairTitle"></div>
+                        <div class="fair-artist" id="fairArtist"></div>
+                    </div>
+                    <div class="fair-actions">
+                        <button class="btn primary" id="fairOwn">OWN</button>
+                        <button class="btn" id="fairWant">WANT</button>
+                        <button class="btn ghost-danger" id="fairSkip">SKIP</button>
+                    </div>
                 </div>
             </section>
 
@@ -640,6 +686,9 @@
                 </button>
             </div>
             <textarea class="note" id="shNote" rows="1" placeholder="Add a note — key, BPM, where you heard it…" hidden></textarea>
+            <input class="note venue-input" id="shVenue" type="text" placeholder="Where did you hear this? Club, record fair, friend's set…" autocomplete="off" spellcheck="false" hidden>
+            <div class="section-label" id="shMixesLabel" hidden>MIXES WITH</div>
+            <div class="mixes-with" id="shMixes"></div>
             <div class="section-label">DIG DEEPER</div>
             <div class="links" id="shLinks"></div>
         </div>
@@ -759,6 +808,16 @@
     const haptic = p => { if (settings.haptics && navigator.vibrate) try { navigator.vibrate(p); } catch {} };
 
     // ─── CRATE MODEL ─────────────────────────────────────────────────────
+    function extractBPM(t) {
+        const sections = t.sections || [];
+        for (const section of sections) {
+            if (section.type === 'BEATSPERMINUTE' && section.beatsperminute) return section.beatsperminute;
+            const meta = section.metadata || [];
+            const bpmMeta = meta.find(x => (x.title || '').toLowerCase() === 'bpm');
+            if (bpmMeta && bpmMeta.text) return Number(bpmMeta.text) || null;
+        }
+        return null;
+    }
     function normalizeTrack(t, source) {
         const actions = (t.hub && t.hub.actions) || [];
         const preview = (actions.find(a => a && a.type === 'uri' && /^https:/.test(a.uri || '')) || {}).uri || '';
@@ -769,7 +828,8 @@
             cover: safeUrl(t.images?.coverarthq) || safeUrl(t.images?.coverart) || '',
             url: safeUrl(t.url), preview: safeUrl(preview), genre: t.genres?.primary || '',
             album: m('album'), label: m('label'), released: m('released'),
-            ts: Date.now(), source, note: ''
+            bpm: extractBPM(t), venue: '',
+            ts: Date.now(), source, note: '', waveform: null, unknown: false
         };
     }
     // Apple Music catalog song (what Shazam /v2/search returns) → crate track
@@ -811,7 +871,9 @@
         const out = arr.filter(r => r && r.title).map((r, i) => ({
             id: r.id || uid(), key: r.key || '', title: r.title, artist: r.artist || '', cover: safeUrl(r.cover),
             url: safeUrl(r.url), apple: safeUrl(r.apple), discogs: safeUrl(r.discogs), format: r.format || '', country: r.country || '', preview: safeUrl(r.preview), genre: r.genre || '', album: r.album || '', label: r.label || '',
-            released: r.released || '', ts: r.ts || (Date.now() - (arr.length - i) * 1000), source: r.source || 'scan', note: r.note || ''
+            released: r.released || '', bpm: r.bpm || null, venue: r.venue || '',
+            ts: r.ts || (Date.now() - (arr.length - i) * 1000), source: r.source || 'scan', note: r.note || '',
+            waveform: r.waveform || null, unknown: r.unknown || false
         }));
         return legacy ? out.reverse() : out;
     }
@@ -844,6 +906,26 @@
         toast(`Removed ${item.title}`, { action: 'UNDO', onAction: () => { crate.splice(Math.min(idx, crate.length), 0, item); saveCrate(); renderCrate(item.id); refreshSheetCrateBtn(); } });
         refreshSheetCrateBtn();
         haptic(10);
+    }
+
+    // ─── WAVEFORM FINGERPRINT ────────────────────────────────────────────
+    let lastSamples = null; let lastRate = 44100;
+    function extractWaveform(samples, points = 80) {
+        const hop = Math.floor(samples.length / points);
+        const out = new Array(points);
+        for (let i = 0; i < points; i++) {
+            let peak = 0;
+            for (let j = 0; j < hop; j++) peak = Math.max(peak, Math.abs(samples[i * hop + j] || 0));
+            out[i] = Math.round(peak * 255);
+        }
+        return out;
+    }
+    function waveformSimilarity(a, b) {
+        if (!a?.length || !b?.length) return 0;
+        const len = Math.min(a.length, b.length);
+        let dot = 0, na = 0, nb = 0;
+        for (let i = 0; i < len; i++) { dot += a[i]*b[i]; na += a[i]*a[i]; nb += b[i]*b[i]; }
+        return na && nb ? dot / Math.sqrt(na * nb) : 0;
     }
 
     // ─── STATE / STATUS ──────────────────────────────────────────────────
@@ -976,6 +1058,7 @@
         setState('analyzing');
         status('ANALYZING', 'Fingerprinting audio…');
         const b64 = arrayBufferToBase64(encodeWAV(samples, rate));
+        lastSamples = samples; lastRate = rate;
         await identify(b64, rms, rate);
     }
 
@@ -1076,6 +1159,7 @@
             rms < QUIET_RMS ? 'The mic barely heard anything — get closer to the speaker.'
                             : 'Try a clearer part of the track, a longer capture (settings), or SEARCH.',
             { detail });
+        if (lastSamples && rms >= QUIET_RMS) showSaveUnknown(lastSamples, lastRate);
     }
 
     function onMatch(t) {
@@ -1084,10 +1168,77 @@
         const item = addToCrate(t, { quiet: true });
         status('TRACK SECURED', `${item.title} — ${item.artist}`);
         burst();
-        if (settings.autoOpen) setTimeout(() => openTrack(item, { fresh: true }), reduceMotion ? 0 : 500);
-        else toast(`Crated: ${item.title}`, { type: 'ok', action: 'VIEW', onAction: () => openTrack(item) });
+        if (fairMode) {
+            showFairResult(item);
+        } else if (settings.autoOpen) {
+            setTimeout(() => openTrack(item, { fresh: true }), reduceMotion ? 0 : 500);
+        } else {
+            toast(`Crated: ${item.title}`, { type: 'ok', action: 'VIEW', onAction: () => openTrack(item) });
+        }
         setTimeout(() => { if (state === 'matched') { setState('idle'); status('SYSTEM READY', 'Hold your phone up to the speaker'); } }, 6000);
     }
+
+    function showSaveUnknown(samples, rate) {
+        const wf = extractWaveform(samples);
+        // Check similarity against existing unknowns
+        const similar = crate.filter(c => c.unknown && c.waveform && waveformSimilarity(wf, c.waveform) > 0.82);
+        if (similar.length) {
+            toast(`Sounds like "${similar[0].title}" in your crate — same unknown track?`, { type: 'ok', action: 'VIEW', onAction: () => openTrack(similar[0]), ms: 8000 });
+            return;
+        }
+        // Show save bar
+        const bar = $('#saveUnknownBar');
+        bar.hidden = false;
+        $('#saveUnknownBtn').onclick = () => {
+            bar.hidden = true;
+            const t = {
+                id: uid(), key: '', title: 'UNKNOWN #' + (crate.filter(c => c.unknown).length + 1),
+                artist: 'UNIDENTIFIED', cover: '', url: '', preview: '', genre: '', album: '',
+                label: '', released: '', bpm: null, venue: '',
+                waveform: wf, unknown: true, ts: Date.now(), source: 'scan', note: ''
+            };
+            const item = addToCrate(t, { quiet: true });
+            toast('Saved to crate as unknown — rescan later when it drops', { type: 'ok', action: 'ADD NOTE', onAction: () => openTrack(item) });
+        };
+        $('#dismissUnknownBtn').onclick = () => { bar.hidden = true; };
+    }
+
+    // ─── BPM COMPATIBILITY ───────────────────────────────────────────────
+    function bpmCompatible(a, b) {
+        if (!a?.bpm || !b?.bpm) return false;
+        const d = Math.abs(a.bpm - b.bpm);
+        return d <= 6 || Math.abs(d - Math.round(a.bpm / 2)) <= 3;
+    }
+
+    // ─── FAIR MODE ───────────────────────────────────────────────────────
+    let fairMode = false;
+    let fairTrack = null;
+    function showFairResult(item) {
+        fairTrack = item;
+        $('#fairTitle').textContent = item.title;
+        $('#fairArtist').textContent = item.artist;
+        $('#fairResult').hidden = false;
+    }
+    $('#fairBtn').addEventListener('click', () => {
+        fairMode = !fairMode;
+        $('#fairBtn').classList.toggle('active', fairMode);
+        if (!fairMode) $('#fairResult').hidden = true;
+        toast(fairMode ? 'FAIR MODE ON — scan then OWN / WANT / SKIP' : 'Fair mode off', { ms: 2000 });
+        haptic(fairMode ? [10, 10, 20] : 10);
+    });
+    ['fairOwn','fairWant','fairSkip'].forEach(id => {
+        $('#' + id).addEventListener('click', () => {
+            $('#fairResult').hidden = true;
+            if (!fairTrack) return;
+            if (id === 'fairSkip') { removeFromCrate(fairTrack.id); fairTrack = null; return; }
+            fairTrack.note = id === 'fairWant' ? 'WANT' : '';
+            saveCrate(); renderCrate();
+            toast(id === 'fairOwn' ? `Crated: ${fairTrack.title}` : `Marked WANT: ${fairTrack.title}`, { type: 'ok' });
+            fairTrack = null;
+            haptic(15);
+            setTimeout(() => { if (state !== 'listening') { setState('idle'); status('SYSTEM READY', 'Hold your phone up to the speaker'); toggleScan(); } }, 500);
+        });
+    });
 
     // ─── RENDER LOOP: AMBIENT FIELD + ORB VISUALIZER ─────────────────────
     const bg = $('#bg'), bctx = bg.getContext('2d');
@@ -1469,7 +1620,7 @@
     $('#exportCsv').addEventListener('click', () => {
         const list = sortedFiltered();
         if (!list.length) return toast('Nothing to export');
-        const cols = ['artist', 'title', 'album', 'format', 'genre', 'label', 'released', 'country', 'note', 'source', 'url', 'discogs', 'ts'];
+        const cols = ['artist', 'title', 'album', 'format', 'genre', 'label', 'released', 'country', 'bpm', 'venue', 'note', 'source', 'url', 'discogs', 'ts'];
         const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
         const rows = list.map(t => cols.map(c => esc(c === 'ts' ? new Date(t.ts).toISOString() : t[c])).join(','));
         const csv = [cols.join(','), ...rows].join('\n');
@@ -1560,7 +1711,7 @@
         $('#shTitle').textContent = t.title;
         $('#shArtist').textContent = t.artist;
         const meta = $('#shMeta'); meta.replaceChildren();
-        [['genre', t.genre], ['album', t.album], ['format', t.format], ['released', t.released], ['label', t.label], ['country', t.country]].forEach(([k2, v]) => {
+        [['genre', t.genre], ['album', t.album], ['format', t.format], ['released', t.released], ['bpm', t.bpm ? t.bpm + ' BPM' : ''], ['label', t.label], ['country', t.country]].forEach(([k2, v]) => {
             if (!v) return;
             const s = el('span', null, k2 + ' '); s.appendChild(el('b', null, v)); meta.appendChild(s);
         });
@@ -1582,6 +1733,22 @@
         const box = $('#shLinks'); box.replaceChildren();
         links.forEach(([name, href]) => { const a = el('a', null, name); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; box.appendChild(a); });
 
+        // Mixes with
+        const mixBox = $('#shMixes'), mixLabel = $('#shMixesLabel');
+        mixBox.replaceChildren();
+        const matches = crate.filter(c => c.id !== t.id && bpmCompatible(t, c)).slice(0, 5);
+        mixLabel.hidden = !matches.length;
+        matches.forEach(c => {
+            const row = el('div', 'mix-item');
+            const art2 = artNode(c, 'mix-art');
+            const info = el('div', 'mix-info');
+            info.appendChild(el('div', 'mix-title', c.title));
+            info.appendChild(el('div', 'mix-sub', [c.artist, c.bpm + ' BPM'].filter(Boolean).join(' · ')));
+            row.appendChild(art2); row.appendChild(info);
+            row.addEventListener('click', () => openTrack(c));
+            mixBox.appendChild(row);
+        });
+
         $('#shShare').hidden = !navigator.share;
         refreshSheetCrateBtn();
         showSheet($('#trackSheet'));
@@ -1597,6 +1764,9 @@
         const note = $('#shNote');
         note.hidden = !inCrate;
         if (inCrate) { note.value = inCrate.note || ''; autoGrow(note); }
+        const venue = $('#shVenue');
+        venue.hidden = !inCrate;
+        if (inCrate) venue.value = inCrate.venue || '';
     }
     $('#shCrate').addEventListener('click', () => {
         const ex = findInCrate(sheetTrack);
@@ -1618,6 +1788,10 @@
             const ex = findInCrate(sheetTrack); if (!ex) return;
             ex.note = e.target.value.slice(0, 500); saveCrate(); renderCrate();
         }, 350);
+    });
+    $('#shVenue').addEventListener('input', e => {
+        const ex = findInCrate(sheetTrack); if (!ex) return;
+        ex.venue = e.target.value.slice(0, 200); saveCrate();
     });
 
     // Preview playback
