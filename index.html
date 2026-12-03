@@ -1831,18 +1831,21 @@
             ['SOUNDCLOUD', `https://soundcloud.com/search?q=${q}`],
         ].filter(Boolean);
 
+        // Only show specialist electronic/vinyl stores when genre matches
+        const genre = (t.genre || '').toLowerCase();
+        const isElectronic = /electr|techno|house|dance|club|drum|bass|ambient|experimental|industrial|rave|trance|garage|disco|funk|soul|jazz|hip.?hop|rap|r&b|rnb|breakbeat|dub|reggae|afro|world|latin/.test(genre) || (!t.genre && t.unknown);
         const buyLinks = [
-            ['BEATPORT', `https://www.beatport.com/search?q=${qa}`],
+            isElectronic && ['BEATPORT', `https://www.beatport.com/search?q=${qa}`],
             ['DISCOGS', t.discogs || `https://www.discogs.com/search/?q=${qa}&type=all`],
-            ['HARD WAX', `https://hardwax.com/?search_query=${qa}`],
-            ['RUSH HOUR', `https://www.rushhour.nl/search?q=${qa}`],
-            ['RED LIGHT', `https://www.redlightrecords.nl/search?q=${qa}`],
-            ['CLONE', `https://clone.nl/?q=${qa}`],
-            ['JUNO', `https://www.juno.co.uk/search/?q=${qa}`],
-            ['DECKS.DE', `https://www.decks.de/decks/catalog/search?keywords=${qa}`],
-            ['BOOMKAT', `https://boomkat.com/products?q[keywords]=${qa}`],
-            ['PHONICA', `https://www.phonicarecords.com/search?search=${qa}`],
-        ];
+            isElectronic && ['HARD WAX', `https://hardwax.com/?search_query=${qa}`],
+            isElectronic && ['RUSH HOUR', `https://www.rushhour.nl/search?q=${qa}`],
+            isElectronic && ['RED LIGHT', `https://www.redlightrecords.nl/search?q=${qa}`],
+            isElectronic && ['CLONE', `https://clone.nl/?q=${qa}`],
+            isElectronic && ['JUNO', `https://www.juno.co.uk/search/?q=${qa}`],
+            isElectronic && ['DECKS.DE', `https://www.decks.de/decks/catalog/search?keywords=${qa}`],
+            isElectronic && ['BOOMKAT', `https://boomkat.com/products?q[keywords]=${qa}`],
+            isElectronic && ['PHONICA', `https://www.phonicarecords.com/search?search=${qa}`],
+        ].filter(Boolean);
 
         const eventLinks = ar ? [
             ['RA EVENTS', `https://ra.co/events?search=${ar}`],
