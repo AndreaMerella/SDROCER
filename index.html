@@ -704,6 +704,8 @@
             <div class="links" id="shBuyLinks"></div>
             <div class="section-label" id="shEventsLabel" hidden>EVENTS</div>
             <div class="links" id="shEventLinks"></div>
+            <div class="section-label" id="shSamplesLabel" hidden>SAMPLE DNA</div>
+            <div class="links" id="shSampleLinks"></div>
         </div>
     </aside>
 
@@ -1842,10 +1844,18 @@
             const box = $('#' + id); box.replaceChildren();
             list.forEach(([name, href]) => { const a = el('a', null, name); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; box.appendChild(a); });
         };
+        const wsQ = encodeURIComponent(`${(t.artist||'')} ${(t.title||'')}`).replace(/%20/g, '+');
+        const sampleLinks = [
+            ['SAMPLES →',    `https://www.whosampled.com/search/?q=${wsQ}`],
+            ['SAMPLED BY →', `https://www.whosampled.com/search/?q=${wsQ}&type=sampled`],
+        ];
+
         fillLinks('shStreamLinks', streamLinks);
         fillLinks('shBuyLinks', buyLinks);
         fillLinks('shEventLinks', eventLinks);
+        fillLinks('shSampleLinks', sampleLinks);
         const evLabel = $('#shEventsLabel'); if (evLabel) evLabel.hidden = !eventLinks.length;
+        const slLabel = $('#shSamplesLabel'); if (slLabel) slLabel.hidden = false;
 
         // Mixes with
         const mixBox = $('#shMixes'), mixLabel = $('#shMixesLabel');
