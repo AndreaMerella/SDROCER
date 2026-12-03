@@ -24,6 +24,7 @@ jobs:
         run: |
           mkdir site
           cp index.html manifest.json sw.js icon.svg icon-192.png icon-512.png site/
+          cp CNAME site/
           touch site/.nojekyll
 
       - name: Deploy to gh-pages
