@@ -523,6 +523,9 @@
         /* ── FAIR MODE ──────────────────────────────────────────────────── */
         .fair-pill { font-family: var(--mono); font-size: .6rem; letter-spacing: 2px; padding: 6px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--mute); transition: .2s; }
         .fair-pill.active { background: var(--gold); color: #000; border-color: var(--gold); }
+        #tabAudioBtn { font-family: var(--mono); font-size: .56rem; letter-spacing: 2px; padding: 5px 12px; border-radius: 99px; border: 1px dashed rgba(255,255,255,.18); color: var(--mute); background: transparent; cursor: pointer; margin-top: 10px; transition: .2s; display: inline-flex; align-items: center; gap: 6px; }
+        #tabAudioBtn.active { border-color: var(--gold); border-style: solid; color: var(--gold); }
+        #tabAudioBtn svg { width: 11px; height: 11px; }
         .fair-result { margin: 10px 20px 0; padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(255,215,0,.35); background: rgba(255,215,0,.07); display: flex; flex-direction: column; gap: 12px; align-items: center; animation: slideUp .3s var(--spring); }
         .fair-track-info { text-align: center; }
         .fair-title { font-weight: 900; font-size: 1rem; letter-spacing: .5px; }
@@ -594,6 +597,10 @@
                     <button class="detail-btn" id="detailBtn" hidden>SHOW DETAILS</button>
                     <pre class="status-detail" id="statusDetail" hidden></pre>
                     <div class="kbd-hint"><kbd>SPACE</kbd> listen · <kbd>/</kbd> search · <kbd>C</kbd> crate</div>
+                    <button id="tabAudioBtn" onclick="toggleTabMode()" title="Capture browser tab audio — works with SoundCloud, YouTube, Beatport previews, etc.">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+                        TAB AUDIO: OFF
+                    </button>
                 </div>
                 <div class="save-unknown-bar" id="saveUnknownBar" hidden>
                     <div class="save-unknown-label">NOT IN SHAZAM — WHITE LABEL?</div>
@@ -975,6 +982,19 @@
         $('#orb').setAttribute('aria-label', state === 'listening' ? 'Cancel listening' : 'Listen and identify track');
     }
 
+    // ─── TAB AUDIO MODE ──────────────────────────────────────────────────
+    let tabMode = false;
+    function toggleTabMode() {
+        tabMode = !tabMode;
+        const btn = $('#tabAudioBtn');
+        btn.classList.toggle('active', tabMode);
+        btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg> TAB AUDIO: ${tabMode ? 'ON' : 'OFF'}`;
+        if (state === 'idle') status(
+            tabMode ? 'TAB MODE' : 'SYSTEM READY',
+            tabMode ? 'Tap scan — pick the tab with music playing & tick "Share audio"' : 'Hold your phone up to the speaker'
+        );
+    }
+
     // ─── AUDIO CAPTURE ───────────────────────────────────────────────────
     let audio = null;                 // { ctx, analyser, freq, time } while capturing
     let cancelScan = null;
@@ -1003,17 +1023,38 @@
         }
         setState('listening'); haptic(15);
         $('#orbCount').textContent = settings.duration;
-        status('REQUESTING MIC', 'Allow microphone access to scan');
 
         let stream;
-        try {
-            stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-        } catch (err) {
-            setState('error'); haptic([60, 40, 60]);
-            const denied = err.name === 'NotAllowedError' || err.name === 'SecurityError';
-            return status(denied ? 'MIC DENIED' : 'MIC ERROR',
-                denied ? 'Enable microphone permission for this site in your browser settings.' : 'Could not open the microphone.',
-                { detail: `${err.name}: ${err.message}` });
+        if (tabMode) {
+            status('SELECT TAB', 'Pick the tab with music — tick "Share audio" in the dialog');
+            try {
+                const ds = await navigator.mediaDevices.getDisplayMedia({
+                    audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+                    video: { width: 1, height: 1, frameRate: 1 }
+                });
+                ds.getVideoTracks().forEach(t => t.stop());
+                if (!ds.getAudioTracks().length) {
+                    setState('error'); haptic([60, 40, 60]);
+                    return status('NO AUDIO TRACK', 'Tick "Share audio" / "Share tab audio" in the browser dialog.');
+                }
+                stream = ds;
+            } catch (err) {
+                setState('error'); haptic([60, 40, 60]);
+                return status(err.name === 'NotAllowedError' ? 'SHARING DENIED' : 'TAB CAPTURE ERROR',
+                    err.name === 'NotAllowedError' ? 'Allow screen sharing to capture tab audio.' : 'Could not capture tab audio.',
+                    { detail: `${err.name}: ${err.message}` });
+            }
+        } else {
+            status('REQUESTING MIC', 'Allow microphone access to scan');
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+            } catch (err) {
+                setState('error'); haptic([60, 40, 60]);
+                const denied = err.name === 'NotAllowedError' || err.name === 'SecurityError';
+                return status(denied ? 'MIC DENIED' : 'MIC ERROR',
+                    denied ? 'Enable microphone permission for this site in your browser settings.' : 'Could not open the microphone.',
+                    { detail: `${err.name}: ${err.message}` });
+            }
         }
 
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
