@@ -1,10 +1,5 @@
 # WAXTRACE
 
-> Formerly SDROCER. The repo and site address keep the old name for now.
-
-> Audio-scanning tool for a Web3 hybrid workstation.  
-> Hold it up to a speaker. Tap **LISTEN**. The track hits the crate.
-
 ---
 
 ## What it does
