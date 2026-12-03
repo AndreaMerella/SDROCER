@@ -1722,6 +1722,7 @@
         $('#shPlay').hidden = !t.preview;
 
         const q = encodeURIComponent(`${t.artist} ${t.title}`.trim());
+        const qa = encodeURIComponent(`${t.artist} ${t.title}`.trim().slice(0, 80));
         const links = [
             t.url && ['SHAZAM', t.url],
             ['SPOTIFY', `https://open.spotify.com/search/${q}`],
@@ -1730,7 +1731,15 @@
             ['BEATPORT', `https://www.beatport.com/search?q=${q}`],
             ['DISCOGS', t.discogs || `https://www.discogs.com/search/?q=${q}&type=all`],
             ['BANDCAMP', `https://bandcamp.com/search?q=${q}`],
-            ['SOUNDCLOUD', `https://soundcloud.com/search?q=${q}`]
+            ['SOUNDCLOUD', `https://soundcloud.com/search?q=${q}`],
+            ['HARD WAX', `https://hardwax.com/?search_query=${qa}`],
+            ['RUSH HOUR', `https://www.rushhour.nl/search?q=${qa}`],
+            ['DECKS.DE', `https://www.decks.de/decks/catalog/search?keywords=${qa}`],
+            ['JUNO', `https://www.juno.co.uk/search/?q=${qa}`],
+            ['CLONE', `https://clone.nl/?q=${qa}`],
+            ['BOOMKAT', `https://boomkat.com/products?q[keywords]=${qa}`],
+            ['PHONICA', `https://www.phonicarecords.com/search?search=${qa}`],
+            ['RA', `https://ra.co/search?q=${qa}`]
         ].filter(Boolean);
         const box = $('#shLinks'); box.replaceChildren();
         links.forEach(([name, href]) => { const a = el('a', null, name); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; box.appendChild(a); });
