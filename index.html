@@ -563,6 +563,10 @@
             <div class="hdr-right">
                 <div class="net" id="net" title="Network status"><i></i><span>ONLINE</span></div>
                 <button class="pill fair-pill" id="fairBtn" title="Fair mode — rapid scan with quick crate/want/skip">FAIR</button>
+                <button id="tabAudioBtn" onclick="toggleTabMode()" title="Capture browser tab audio — SoundCloud, YouTube, etc.">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+                    TAB
+                </button>
                 <button class="icon-btn" id="settingsBtn" aria-label="Settings">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
                 </button>
@@ -597,13 +601,10 @@
                     <button class="detail-btn" id="detailBtn" hidden>SHOW DETAILS</button>
                     <pre class="status-detail" id="statusDetail" hidden></pre>
                     <div class="kbd-hint"><kbd>SPACE</kbd> listen · <kbd>/</kbd> search · <kbd>C</kbd> crate</div>
-                    <button id="tabAudioBtn" onclick="toggleTabMode()" title="Capture browser tab audio — works with SoundCloud, YouTube, Beatport previews, etc.">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-                        TAB AUDIO: OFF
-                    </button>
                 </div>
                 <div class="save-unknown-bar" id="saveUnknownBar" hidden>
                     <div class="save-unknown-label">NOT IN SHAZAM — WHITE LABEL?</div>
+                    <input class="note" id="unknownArtistInput" type="text" placeholder="Artist guess — e.g. DJ Stingray, unknown techno..." autocomplete="off" spellcheck="false" style="width:100%;margin-bottom:2px;">
                     <div class="save-unknown-actions">
                         <button class="btn primary" id="saveUnknownBtn">SAVE AS UNKNOWN</button>
                         <button class="btn" id="dismissUnknownBtn">DISMISS</button>
@@ -1237,19 +1238,27 @@
         }
         // Show save bar
         const bar = $('#saveUnknownBar');
+        const artistInput = $('#unknownArtistInput');
+        artistInput.value = '';
         bar.hidden = false;
+        setTimeout(() => artistInput.focus(), 100);
         $('#saveUnknownBtn').onclick = () => {
             bar.hidden = true;
+            const guessedArtist = artistInput.value.trim() || 'UNIDENTIFIED';
+            const unknownCount = crate.filter(c => c.unknown && c.artist === guessedArtist).length;
             const t = {
                 id: uid(), key: '', title: 'UNKNOWN #' + (crate.filter(c => c.unknown).length + 1),
-                artist: 'UNIDENTIFIED', cover: '', url: '', preview: '', genre: '', album: '',
+                artist: guessedArtist, cover: '', url: '', preview: '', genre: '', album: '',
                 label: '', released: '', bpm: null, venue: '',
                 waveform: wf, unknown: true, ts: Date.now(), source: 'scan', note: ''
             };
             const item = addToCrate(t, { quiet: true });
-            toast('Saved to crate as unknown — rescan later when it drops', { type: 'ok', action: 'ADD NOTE', onAction: () => openTrack(item) });
+            const msg = unknownCount > 0
+                ? `Saved — ${unknownCount + 1} unknowns filed under "${guessedArtist}"`
+                : 'Saved to crate as unknown — rescan later when it drops';
+            toast(msg, { type: 'ok', action: 'ADD NOTE', onAction: () => openTrack(item) });
         };
-        $('#dismissUnknownBtn').onclick = () => { bar.hidden = true; };
+        $('#dismissUnknownBtn').onclick = () => { bar.hidden = true; artistInput.value = ''; };
     }
 
     // ─── BPM COMPATIBILITY ───────────────────────────────────────────────
