@@ -691,8 +691,12 @@
             <input class="note venue-input" id="shVenue" type="text" placeholder="Where did you hear this? Club, record fair, friend's set…" autocomplete="off" spellcheck="false" hidden>
             <div class="section-label" id="shMixesLabel" hidden>MIXES WITH</div>
             <div class="mixes-with" id="shMixes"></div>
-            <div class="section-label">DIG DEEPER</div>
-            <div class="links" id="shLinks"></div>
+            <div class="section-label">LISTEN ON</div>
+            <div class="links" id="shStreamLinks"></div>
+            <div class="section-label">WHERE TO BUY</div>
+            <div class="links" id="shBuyLinks"></div>
+            <div class="section-label" id="shEventsLabel" hidden>EVENTS</div>
+            <div class="links" id="shEventLinks"></div>
         </div>
     </aside>
 
@@ -1286,6 +1290,47 @@
         g.addColorStop(0, `rgba(${tint},${base})`); g.addColorStop(1, 'rgba(0,0,0,0)');
         bctx.fillStyle = g; bctx.fillRect(0, 0, W, H);
 
+        // ── FULL-SCREEN SPECTRUM (listening) ───────────────────────────────
+        if ((state === 'listening' || state === 'matched') && audio && scanVisible) {
+            const f = audio.freq;
+            const bins = Math.floor(f.length * 0.62);
+            const barW = W / bins;
+            const maxH = H * 0.38;
+            const col = state === 'matched' ? [78, 230, 163] : [255, 180, 0];
+            for (let i = 0; i < bins; i++) {
+                const v = Math.pow(f[i] / 255, 1.25);
+                if (v < 0.015) continue;
+                const bh = v * maxH;
+                const alpha = v * 0.28;
+                bctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${alpha})`;
+                bctx.fillRect(i * barW, H - bh, barW - 0.5, bh);        // bottom
+                bctx.fillRect(i * barW, 0,      barW - 0.5, bh);        // top mirror
+            }
+            // horizon glow line at bar tips
+            bctx.save();
+            bctx.shadowColor = `rgba(${col[0]},${col[1]},${col[2]},0.9)`;
+            bctx.shadowBlur = 18 * DPR;
+            bctx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},${0.12 + energy * 0.25})`;
+            bctx.lineWidth = 1.5;
+            bctx.beginPath();
+            for (let i = 0; i < bins; i++) {
+                const v = Math.pow(f[i] / 255, 1.25);
+                const bh = v * maxH;
+                const x = i * barW + barW / 2;
+                if (i === 0) bctx.moveTo(x, H - bh); else bctx.lineTo(x, H - bh);
+            }
+            bctx.stroke();
+            bctx.beginPath();
+            for (let i = 0; i < bins; i++) {
+                const v = Math.pow(f[i] / 255, 1.25);
+                const bh = v * maxH;
+                const x = i * barW + barW / 2;
+                if (i === 0) bctx.moveTo(x, bh); else bctx.lineTo(x, bh);
+            }
+            bctx.stroke();
+            bctx.restore();
+        }
+
         const speed = 1 + energy * 7;
         for (let i = particles.length - 1; i >= 0; i--) {
             const p = particles[i];
@@ -1721,28 +1766,45 @@
         stopPreview();
         $('#shPlay').hidden = !t.preview;
 
-        const q = encodeURIComponent(`${t.artist} ${t.title}`.trim());
+        const q  = encodeURIComponent(`${t.artist} ${t.title}`.trim());
         const qa = encodeURIComponent(`${t.artist} ${t.title}`.trim().slice(0, 80));
-        const links = [
+        const ar = encodeURIComponent((t.artist || '').trim().slice(0, 60));
+
+        const streamLinks = [
             t.url && ['SHAZAM', t.url],
             ['SPOTIFY', `https://open.spotify.com/search/${q}`],
             ['APPLE', t.apple || `https://music.apple.com/search?term=${q}`],
             ['YOUTUBE', `https://www.youtube.com/results?search_query=${q}`],
-            ['BEATPORT', `https://www.beatport.com/search?q=${q}`],
-            ['DISCOGS', t.discogs || `https://www.discogs.com/search/?q=${q}&type=all`],
             ['BANDCAMP', `https://bandcamp.com/search?q=${q}`],
             ['SOUNDCLOUD', `https://soundcloud.com/search?q=${q}`],
+        ].filter(Boolean);
+
+        const buyLinks = [
+            ['BEATPORT', `https://www.beatport.com/search?q=${qa}`],
+            ['DISCOGS', t.discogs || `https://www.discogs.com/search/?q=${qa}&type=all`],
             ['HARD WAX', `https://hardwax.com/?search_query=${qa}`],
             ['RUSH HOUR', `https://www.rushhour.nl/search?q=${qa}`],
-            ['DECKS.DE', `https://www.decks.de/decks/catalog/search?keywords=${qa}`],
-            ['JUNO', `https://www.juno.co.uk/search/?q=${qa}`],
+            ['RED LIGHT', `https://www.redlightrecords.nl/search?q=${qa}`],
             ['CLONE', `https://clone.nl/?q=${qa}`],
+            ['JUNO', `https://www.juno.co.uk/search/?q=${qa}`],
+            ['DECKS.DE', `https://www.decks.de/decks/catalog/search?keywords=${qa}`],
             ['BOOMKAT', `https://boomkat.com/products?q[keywords]=${qa}`],
             ['PHONICA', `https://www.phonicarecords.com/search?search=${qa}`],
-            ['RA', `https://ra.co/search?q=${qa}`]
-        ].filter(Boolean);
-        const box = $('#shLinks'); box.replaceChildren();
-        links.forEach(([name, href]) => { const a = el('a', null, name); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; box.appendChild(a); });
+        ];
+
+        const eventLinks = ar ? [
+            ['RA EVENTS', `https://ra.co/events?search=${ar}`],
+            ['RA ARTIST', `https://ra.co/search/artists?q=${ar}`],
+        ] : [];
+
+        const fillLinks = (id, list) => {
+            const box = $('#' + id); box.replaceChildren();
+            list.forEach(([name, href]) => { const a = el('a', null, name); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; box.appendChild(a); });
+        };
+        fillLinks('shStreamLinks', streamLinks);
+        fillLinks('shBuyLinks', buyLinks);
+        fillLinks('shEventLinks', eventLinks);
+        const evLabel = $('#shEventsLabel'); if (evLabel) evLabel.hidden = !eventLinks.length;
 
         // Mixes with
         const mixBox = $('#shMixes'), mixLabel = $('#shMixesLabel');
