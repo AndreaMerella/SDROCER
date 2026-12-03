@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#050505">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
@@ -2043,6 +2043,12 @@
     setInterval(() => { if ($('#crate').classList.contains('open')) renderCrate(); }, 60000); // keep "time ago" fresh
 
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+    // Lock to portrait — works when installed as PWA or in browsers that support it
+    try { screen.orientation.lock('portrait').catch(() => {}); } catch {}
+    window.addEventListener('orientationchange', () => {
+        try { screen.orientation.lock('portrait').catch(() => {}); } catch {}
+    });
     </script>
 </body>
 </html>
